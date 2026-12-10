@@ -1071,6 +1071,7 @@
         - EnclaveEnlisted
         - EnclaveNCO
         - EnclaveJuniorOfficer
+        - EnclaveIntelOfficer
         - EnclaveVertibirdPilot
         - EnclaveSeniorOfficer
         - EnclaveCommander
@@ -1093,6 +1094,7 @@
         - EnclaveEnlisted
         - EnclaveNCO
         - EnclaveJuniorOfficer
+        - EnclaveIntelOfficer
         - EnclaveVertibirdPilot
         - EnclaveSeniorOfficer
         - EnclaveCommander
@@ -1110,6 +1112,7 @@
     - !type:CharacterJobRequirement
       jobs:
         - EnclaveJuniorOfficer
+        - EnclaveIntelOfficer
         - EnclaveVertibirdPilot
         - EnclaveSeniorOfficer
         - EnclaveCommander
@@ -1584,6 +1587,7 @@
     - EnclaveEnlisted
     - EnclaveNCO
     - EnclaveJuniorOfficer
+    - EnclaveIntelOfficer
     - EnclaveVertibirdPilot
     - EnclaveSeniorOfficer
     - EnclaveCommander
@@ -1609,6 +1613,7 @@
     - EnclaveEnlisted
     - EnclaveNCO
     - EnclaveJuniorOfficer
+    - EnclaveIntelOfficer
     - EnclaveVertibirdPilot
     - EnclaveSeniorOfficer
     - EnclaveCommander
