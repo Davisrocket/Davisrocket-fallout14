@@ -13878,3 +13878,12 @@ Entries:
   id: 6633
   time: '2026-12-12T22:15:19.0000000+00:00'
   url: https://github.com/fallout14/fallout14/pull/84
+- author: hobolyra
+  changes:
+    - type: Tweak
+      message: >-
+        Vault jumpsuit and Overseer jacket have updated sprites by JJman
+        (discord jjman808). Suit edited by hobolyra(discord)
+  id: 6634
+  time: '2026-12-12T22:22:26.0000000+00:00'
+  url: https://github.com/fallout14/fallout14/pull/80
