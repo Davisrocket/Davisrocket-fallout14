@@ -13860,3 +13860,14 @@ Entries:
   id: 6631
   time: '2026-12-12T21:07:36.0000000+00:00'
   url: https://github.com/fallout14/fallout14/pull/60
+- author: portugeese0782
+  changes:
+    - type: Fix
+      message: A loaded M1911 no longer shows two guns.
+    - type: Fix
+      message: >-
+        The Cowboy Repeater no longer looks held in your hand while it's on your
+        back or in suit storage.
+  id: 6632
+  time: '2026-12-12T22:08:54.0000000+00:00'
+  url: https://github.com/fallout14/fallout14/pull/5
