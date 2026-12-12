@@ -13853,3 +13853,10 @@ Entries:
   id: 6630
   time: '2026-12-12T04:23:37.0000000+00:00'
   url: https://github.com/fallout14/fallout14/pull/83
+- author: Tytos
+  changes:
+    - type: Fix
+      message: Fixed NCRWS not getting grenade rifles and sniper rifles
+  id: 6631
+  time: '2026-12-12T21:07:36.0000000+00:00'
+  url: https://github.com/fallout14/fallout14/pull/60
