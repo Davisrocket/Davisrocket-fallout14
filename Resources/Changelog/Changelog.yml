@@ -13887,3 +13887,18 @@ Entries:
   id: 6634
   time: '2026-12-12T22:22:26.0000000+00:00'
   url: https://github.com/fallout14/fallout14/pull/80
+- author: Wassuy
+  changes:
+    - type: Fix
+      message: Fixed Raider Bosses spawning pitful lootbags
+    - type: Fix
+      message: >-
+        Fixed Locust Swarmer wearing gasmask on his head and wearing his uniform
+        on his feets, now he no longer do that.
+    - type: Fix
+      message: >-
+        Fixed Warden sentinel (Shieldman) breaking wall and escaped, now he
+        won't break walls.
+  id: 6635
+  time: '2026-12-12T22:23:12.0000000+00:00'
+  url: https://github.com/fallout14/fallout14/pull/66
