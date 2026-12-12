@@ -13871,3 +13871,10 @@ Entries:
   id: 6632
   time: '2026-12-12T22:08:54.0000000+00:00'
   url: https://github.com/fallout14/fallout14/pull/5
+- author: Wassuy
+  changes:
+    - type: Add
+      message: Raider voicelines  (more to comes) Voiced by (Discord) plainwhiterice
+  id: 6633
+  time: '2026-12-12T22:15:19.0000000+00:00'
+  url: https://github.com/fallout14/fallout14/pull/84
