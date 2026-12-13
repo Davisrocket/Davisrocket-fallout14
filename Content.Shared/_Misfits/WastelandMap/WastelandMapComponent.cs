@@ -86,7 +86,7 @@ public readonly record struct WastelandMapTrackedBlip(float X, float Y, string L
 // #Cythisiax Added - a named area drawn on war maps, whoever holds it paints it their colour
 [Serializable, NetSerializable]
 public readonly record struct WastelandMapRegionBox(string Name, float Left, float Bottom, float Right, float Top, bool IsBase,
-    Color OwnerColor = default);
+    Color OwnerColor = default, bool Contested = false); // #Cythisiax Changed - Contested draws the area dark and striped
 
 [Serializable, NetSerializable]
 public enum WastelandMapCommunicationsChannelKind : byte
@@ -260,6 +260,13 @@ public sealed partial class WastelandMapComponent : Component
     public string MapTitle = "Map";
 
     /// <summary>
+    /// #Cythisiax Added - draws the area boxes, area names and place names. Turned off on maps where they
+    /// just get in the way, like the Followers casualty tracker
+    /// </summary>
+    [DataField, AutoNetworkedField]
+    public bool ShowAreas = true;
+
+    /// <summary>
     /// The world-space tile bounds (left, bottom, right, top) that the map image covers.
     /// Used server-side to populate the BUI state. NOT AutoNetworkedField because Box2
     /// is not [NetSerializable] in RobustToolbox.
@@ -359,6 +366,21 @@ public sealed partial class WastelandMapConfigPrototype : IPrototype
     // #Cythisiax Added - the colour each faction paints the areas it holds, bases included
     [DataField]
     public Dictionary<string, Color> FactionColors = new();
+
+    // #Cythisiax Added - named places like the Casino or the Quarry, drawn as small labels on every map
+    [DataField]
+    public List<WastelandMapLandmark> Landmarks = new();
+}
+
+// #Cythisiax Added - one named place on the map, position is in world tiles
+[DataDefinition]
+public sealed partial class WastelandMapLandmark
+{
+    [DataField(required: true)]
+    public string Name = string.Empty;
+
+    [DataField(required: true)]
+    public System.Numerics.Vector2 Position;
 }
 
 // #Cythisiax Added - one named box on the map, the home faction is set when the box is that faction's base

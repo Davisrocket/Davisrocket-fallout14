@@ -3,15 +3,19 @@
 // next room goes. Prices live in BunkerExpansionRules
 using System.IO;
 using System.Numerics;
+using Content.Server.Atmos.Components; // #Cythisiax Added - filling new rooms with air
 using Content.Server.Database;
 using Content.Shared._f14.Bunkers;
 using Content.Shared._Misfits.Currency.Components;
 using Content.Shared.Atmos;
+using Content.Shared.Atmos.Components; // #Cythisiax Added
 using Content.Shared.Damage;
 using Content.Shared.Interaction;
 using Content.Shared.Light.Components;
 using Content.Shared.Movement.Components;
 using Content.Shared.Movement.Systems;
+using Content.Shared.Stacks; // #Cythisiax Added - caps you carry
+using Robust.Shared.Containers;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Server.GameObjects;
@@ -26,6 +30,7 @@ public sealed partial class PersonalBunkerSystem
     [Dependency] private readonly SharedMoverController _mover = default!;
     [Dependency] private readonly SharedTransformSystem _xforms = default!;
     [Dependency] private readonly ViewSubscriberSystem _viewSubscriber = default!;
+    [Dependency] private readonly SharedStackSystem _stacks = default!; // #Cythisiax Added
 
     private const string TerminalPrototype = "N14ComputerTerminalPlayerBunker";
     private const string PlannerEyePrototype = "F14BunkerPlannerEye";
@@ -71,12 +76,39 @@ public sealed partial class PersonalBunkerSystem
     // ---------------------------------------------------------------- caps
 
     /// <summary>Takes caps from the character's wallet and saves it, false if they're short or it isn't loaded yet.</summary>
+    // #Cythisiax Changed - caps you're carrying count too. They get spent first and the saved wallet covers the rest.
+    // People had 5000 caps in hand and got told they had 0
     private bool TryChargeCaps(EntityUid user, int amount)
     {
-        if (!TryComp<PersistentCurrencyComponent>(user, out var wallet) || !wallet.Loaded || wallet.Bottlecaps < amount)
+        if (!TryComp<PersistentCurrencyComponent>(user, out var wallet) || !wallet.Loaded)
             return false;
 
-        wallet.Bottlecaps -= amount;
+        var carried = CarriedCaps(user);
+        var carriedTotal = 0;
+        foreach (var stack in carried)
+            carriedTotal += stack.Comp.Count;
+
+        if (carriedTotal + wallet.Bottlecaps < amount)
+            return false;
+
+        var left = amount;
+        foreach (var stack in carried)
+        {
+            if (left <= 0)
+                break;
+
+            var take = Math.Min(left, stack.Comp.Count);
+            left -= take;
+            if (take == stack.Comp.Count)
+                QueueDel(stack);
+            else
+                _stacks.SetCount(stack, stack.Comp.Count - take, stack.Comp);
+        }
+
+        if (left <= 0)
+            return true;
+
+        wallet.Bottlecaps -= left;
         Dirty(user, wallet);
         if (wallet.UserId != null && wallet.CharacterName != null && Guid.TryParse(wallet.UserId, out var player))
         {
@@ -104,8 +136,45 @@ public sealed partial class PersonalBunkerSystem
         return true;
     }
 
-    private int CapsOf(EntityUid user) =>
-        TryComp<PersistentCurrencyComponent>(user, out var wallet) ? wallet.Bottlecaps : 0;
+    // #Cythisiax Changed - the saved wallet plus every cap you're carrying
+    private int CapsOf(EntityUid user)
+    {
+        var total = TryComp<PersistentCurrencyComponent>(user, out var wallet) ? wallet.Bottlecaps : 0;
+        foreach (var stack in CarriedCaps(user))
+            total += stack.Comp.Count;
+        return total;
+    }
+
+    // #Cythisiax Added - cap stacks in your hands, pockets, belt and bags, a few layers deep
+    private List<Entity<StackComponent>> CarriedCaps(EntityUid user)
+    {
+        var found = new List<Entity<StackComponent>>();
+        FindCaps(user, found, 0);
+        return found;
+    }
+
+    private void FindCaps(EntityUid holder, List<Entity<StackComponent>> found, int depth)
+    {
+        if (depth > 4 || !TryComp<ContainerManagerComponent>(holder, out var manager))
+            return;
+
+        foreach (var container in manager.Containers.Values)
+        {
+            foreach (var item in container.ContainedEntities)
+            {
+                if (TryComp<ConsumableCurrencyComponent>(item, out var currency)
+                    && currency.CurrencyType == CurrencyType.Bottlecaps
+                    && currency.ValuePerUnit == 1
+                    && TryComp<StackComponent>(item, out var stack))
+                {
+                    found.Add((item, stack));
+                    continue;
+                }
+
+                FindCaps(item, found, depth + 1);
+            }
+        }
+    }
 
     // ---------------------------------------------------------------- rooms
 
@@ -136,6 +205,11 @@ public sealed partial class PersonalBunkerSystem
         if (!TryComp<MapGridComponent>(grid, out var gridComp))
             return;
 
+        // #Cythisiax Fixed - the engine checks for a broken up grid every time a floor tile goes down. Rooms to
+        // the left or below start laying floor away from the bunker, so each column got split off as its own
+        // grid, then never saved. Bunkers never split now
+        gridComp.CanSplit = false;
+
         var roof = EnsureComp<RoofComponent>(grid);
         var corner = BunkerExpansionRules.Corner(cell);
         var size = BunkerExpansionRules.Half * 2;
@@ -156,6 +230,13 @@ public sealed partial class PersonalBunkerSystem
 
         var middle = corner + new Vector2i(BunkerExpansionRules.Half, BunkerExpansionRules.Half);
         Spawn(LightPrototype, new EntityCoordinates(grid, new Vector2(middle.X + .5f, middle.Y + .5f)));
+
+        // #Cythisiax Added - new floor starts with no air, so fill the inside once the air system knows the tiles
+        var inside = new List<Vector2i>();
+        for (var x = 1; x < size; x++)
+        for (var y = 1; y < size; y++)
+            inside.Add(corner + new Vector2i(x, y));
+        _pendingAir.Add((grid, inside, 0));
 
         // a 3 wide doorway in the middle of each shared wall
         foreach (var step in new[] { Vector2i.Up, Vector2i.Down, Vector2i.Left, Vector2i.Right })
@@ -346,6 +427,69 @@ public sealed partial class PersonalBunkerSystem
     }
 
     /// <summary>Every tick. Keeps the camera over the bunker and ends the mode when the body is in trouble.</summary>
+    // #Cythisiax Added - rooms waiting for their air, with how many ticks we've tried
+    private readonly List<(EntityUid Grid, List<Vector2i> Tiles, int Tries)> _pendingAir = new();
+    private const int MaxAirTries = 300;
+
+    /// <summary>Fills a new room's tiles with normal air as soon as the air system has set them up.</summary>
+    private void FillNewRoomAir()
+    {
+        for (var i = _pendingAir.Count - 1; i >= 0; i--)
+        {
+            var (grid, tiles, tries) = _pendingAir[i];
+            if (!Exists(grid) || Deleted(grid))
+            {
+                _pendingAir.RemoveAt(i);
+                continue;
+            }
+
+            Entity<MapAtmosphereComponent?>? map = Transform(grid).MapUid is { } mapUid
+                ? new Entity<MapAtmosphereComponent?>(mapUid, null)
+                : null;
+            tiles.RemoveAll(pos =>
+            {
+                // the map's own air is read only, so this also skips tiles the air system hasn't picked up yet
+                var air = _atmosphere.GetTileMixture(new Entity<GridAtmosphereComponent?, GasTileOverlayComponent?>(grid, null, null),
+                    map, pos, excite: true);
+                if (air is not { Immutable: false })
+                    return false;
+
+                air.Clear();
+                air.AdjustMoles(Gas.Oxygen, Atmospherics.OxygenMolesStandard);
+                air.AdjustMoles(Gas.Nitrogen, Atmospherics.NitrogenMolesStandard);
+                air.Temperature = Atmospherics.T20C;
+                return true;
+            });
+
+            if (tiles.Count == 0 || tries >= MaxAirTries)
+                _pendingAir.RemoveAt(i);
+            else
+                _pendingAir[i] = (grid, tiles, tries + 1);
+        }
+    }
+
+    /// <summary>
+    /// #Cythisiax Added - puts back rooms that older saves lost to the grid split bug. A room the bunker owns with
+    /// no floor in its middle gets built again for free, since the owner already paid for it
+    /// </summary>
+    private void RepairLostRooms(EntityUid grid)
+    {
+        if (!TryComp<MapGridComponent>(grid, out var gridComp))
+            return;
+
+        gridComp.CanSplit = false;
+        var owned = OwnedRooms(grid);
+        foreach (var cell in owned)
+        {
+            if (cell == Vector2i.Zero)
+                continue;
+
+            var middle = BunkerExpansionRules.Corner(cell) + new Vector2i(BunkerExpansionRules.Half, BunkerExpansionRules.Half);
+            if (_maps.GetTileRef(grid, gridComp, middle).Tile.IsEmpty)
+                BuildRoom(grid, cell, owned);
+        }
+    }
+
     private void UpdatePlanners()
     {
         if (_planners.Count == 0)
@@ -479,8 +623,9 @@ public sealed partial class PersonalBunkerSystem
 
                 var loaded = new List<EntityUid>();
                 CollectRoomEntities(floor.Grid, loaded, skipLiving: true);
+                ScrubLoaded(loaded); // #Cythisiax Added - wipe banned items older saves still have
                 foreach (var item in loaded)
-                    _displays.Decommission(item);
+                    if (!TerminatingOrDeleted(item)) _displays.Decommission(item);
 
                 room.Floors[depth] = floor;
             }

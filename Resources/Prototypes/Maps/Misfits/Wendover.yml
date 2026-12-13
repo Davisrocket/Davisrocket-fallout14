@@ -67,6 +67,7 @@
           TownShopkeeper: [ 1, 1 ]
           TownShopkeeperHelper: [ 1, 1 ] # Forge-Town
           Townsperson: [ -1, -1 ] # #Misfits Change - uncapped, now default starter role
+          TownCourier: [ 0, 0 ] # #Cythisiax Added - closed by default, admins open courier slots
           NCRLTCol: [ 1, 1 ] #whitelist-only faction rep roles
           NCRMajor: [ 1, 0 ] # whitelist-only command role; 0 active late-join slots
           NCRCommander: [ 1, 1 ]
@@ -160,10 +161,12 @@
           EightiesPistons:   [ 4, 4 ] # NCO tier
           EightiesOilers:    [ 4, 4 ] # specialist tier
           EightiesRoadRash:  [ 4, 4 ] # recruit tier
-          GreatKhan: [ 5, 5 ] # #Misfits Change - five Great Khan slots.
+          GreatKhan: [ 8, 8 ] # #Cythisiax Changed - 5 to 8 Great Khan slots
+          ChiefKhan: [ 1, 1 ] # #Cythisiax Added - Khan leader
           FollowerVolunteer: [ 2, 2 ] # #Misfits Change - Followers job replaced by ranked hierarchy
           FollowerGuard: [ 2, 2 ]      # #Misfits Add - FOTA compound guards
           FollowerDoctor: [ 2, 2 ]   # #Misfits Add - Doctor rank slot
+          FollowerMrHandy: [ 1, 1 ]  # #Misfits Add - Follower robotic doctor slot
           FollowerHead: [ 1, 1 ]     # #Misfits Fix - allow Head to round-start as well as latejoin
           FollowerDirector: [ 1, 1 ] # #Misfits Add - Director rank slot
           SyntheticMrHandy: [ 4, 4 ] # #Cythisiax Edited - four round-start and late-join slots for the open non-faction Mr. Handy role.
