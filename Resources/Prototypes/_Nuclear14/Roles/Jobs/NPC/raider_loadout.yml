@@ -640,7 +640,6 @@
     jumpsuit: M14ClothingUniformRaider
     shoes: N14ClothingBootsBlack
     gloves: N14ClothingHandsGlovesLeather
-    head: N14ClothingHeadHatEldersDamagedSkullHelm
     mask: ClothingMaskGasExplorer
     outerClothing: N14ClothingOuterCombatTribal
     back: N14ClothingBackpackRandomFill
@@ -735,7 +734,6 @@
     jumpsuit: M14ClothingUniformRaider
     shoes: N14ClothingBootsBlack
     gloves: N14ClothingHandsGlovesLeather
-    head: N14ClothingHeadHatEldersDamagedSkullHelm
     mask: ClothingMaskGasExplorer
     outerClothing: N14ClothingOuterCombatTribal
     back: N14ClothingBackpackRandomFill
@@ -830,7 +828,6 @@
     jumpsuit: M14ClothingUniformRaider
     shoes: N14ClothingBootsBlack
     gloves: N14ClothingHandsGlovesLeather
-    head: N14ClothingHeadHatEldersDamagedSkullHelm
     mask: ClothingMaskGasExplorer
     outerClothing: N14ClothingOuterCombatTribal
     back: N14ClothingBackpackRandomFill
