@@ -13909,3 +13909,18 @@ Entries:
   id: 6636
   time: '2026-12-13T01:38:03.0000000+00:00'
   url: https://github.com/fallout14/fallout14/pull/101
+- author: riptidetheshark87-tech
+  changes:
+    - type: Tweak
+      message: NCR helmets no longer make you bald, this goes for all of them
+    - type: Add
+      message: elder skull helmet (and cracked variant) to chief and elder loadouts
+    - type: Add
+      message: short and long tribal coats to elder and chief loadout
+    - type: Add
+      message: Unique brass knuckle to chief and elder loadout
+    - type: Add
+      message: shaman robes to shaman and great shaman loadout
+  id: 6637
+  time: '2026-12-14T01:38:41.0000000+00:00'
+  url: https://github.com/fallout14/fallout14/pull/86
