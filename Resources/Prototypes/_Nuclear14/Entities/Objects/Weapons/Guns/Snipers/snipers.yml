@@ -590,7 +590,7 @@
   description: A lever-action rifle in .357 Magnum with worn brown furniture. The weapon of gunslingers and honest wastelanders. Holds twelve rounds in the tubular magazine and cycles fast enough to feel semi-automatic.
   components:
   - type: Clothing
-    sprite: _Nuclear14/Objects/Weapons/Guns/Snipers/levercarbine.rsi
+    sprite: _Nuclear14/Objects/Weapons/Guns/Snipers/cowboyrepeater.rsi
     quickEquip: false
     slots:
     - Back
