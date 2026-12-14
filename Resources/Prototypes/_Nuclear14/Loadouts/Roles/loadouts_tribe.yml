@@ -31,7 +31,7 @@
     - N14MeleeHandsSpikedBrassKnuckleSpecial
 
 - type: loadout
-  id: N14GoliathFistLeader
+  id: N14GoliathFistLeaderChief
   category: Hands
   cost: 4
   requirements:
