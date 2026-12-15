@@ -13924,3 +13924,22 @@ Entries:
   id: 6637
   time: '2026-12-14T01:38:41.0000000+00:00'
   url: https://github.com/fallout14/fallout14/pull/86
+- author: hobolyra
+  changes:
+    - type: Fix
+      message: BoS Elder now has a pipboy on spawn
+    - type: Tweak
+      message: BoS Elder can now spawn in without admin help
+    - type: Tweak
+      message: Enclave General now starts with detonation remote
+    - type: Tweak
+      message: Vault Manager loses sec-com key, swaps to goggles
+    - type: Fix
+      message: Faction Rep roles can be selected and used without admin intervention
+    - type: Add
+      message: 80s Pit Chief role is now avaliable to faction reps.
+    - type: Fix
+      message: Managers can get mail
+  id: 6638
+  time: '2026-12-15T21:11:56.0000000+00:00'
+  url: https://github.com/fallout14/fallout14/pull/144
