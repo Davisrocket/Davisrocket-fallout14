@@ -156,6 +156,7 @@
           CaesarLegionTrader: [ 1, 1 ] #
           CaesarLegionSlave: [ 3, 3 ] # Forge-Legion
           # #Misfits Change - Khan restored as the single Great Khan role.
+          EightiesPitChief:  [ 1, 1 ] # Whitelist rep role
           EightiesTheBlock:  [ 1, 1 ] # leader
           EightiesCylinders: [ 1, 1 ] # officer tier
           EightiesPistons:   [ 4, 4 ] # NCO tier
