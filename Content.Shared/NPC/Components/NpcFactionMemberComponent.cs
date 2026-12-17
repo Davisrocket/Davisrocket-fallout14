@@ -11,7 +11,7 @@ public sealed partial class NpcFactionMemberComponent : Component
     /// <summary>
     /// Factions this entity is a part of.
     /// </summary>
-    [DataField]
+    [DataField,AlwaysPushInheritance]
     public HashSet<ProtoId<NpcFactionPrototype>> Factions = new();
 
     /// <summary>

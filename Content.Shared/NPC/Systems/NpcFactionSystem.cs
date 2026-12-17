@@ -37,19 +37,19 @@ public sealed partial class NpcFactionSystem : EntitySystem
         base.Initialize();
 
         SubscribeLocalEvent<NpcFactionMemberComponent, ComponentStartup>(OnFactionStartup);
-        SubscribeLocalEvent<PrototypesReloadedEventArgs>(OnProtoReload);
+        //SubscribeLocalEvent<PrototypesReloadedEventArgs>(OnProtoReload);
 
         InitializeException();
         InitializeCore();
         InitializeItems();
-        RefreshFactions();
+        //RefreshFactions();
     }
 
-    private void OnProtoReload(PrototypesReloadedEventArgs obj)
-    {
-        if (obj.WasModified<NpcFactionPrototype>())
-            RefreshFactions();
-    }
+    // private void OnProtoReload(PrototypesReloadedEventArgs obj)
+    // {
+    //     if (obj.WasModified<NpcFactionPrototype>())
+    //         RefreshFactions();
+    // }
 
     private void OnFactionStartup(Entity<NpcFactionMemberComponent> ent, ref ComponentStartup args)
     {
