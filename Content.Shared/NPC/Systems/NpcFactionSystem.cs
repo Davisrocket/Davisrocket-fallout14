@@ -1,13 +1,11 @@
-using Content.Shared._Misfits.StealthBoy;
 using Content.Shared.NPC.Components;
 using Content.Shared.NPC.Events;
 using Content.Shared.NPC.Prototypes;
 using Content.Shared.Stealth;
-using Content.Shared.Stealth.Components;
-using Robust.Shared.Prototypes;
-using Robust.Shared.Timing;
 using System.Collections.Frozen;
-using System.Linq;
+using System.Runtime.CompilerServices;
+using Content.Shared.Inventory;
+
 
 namespace Content.Shared.NPC.Systems;
 
@@ -17,11 +15,11 @@ namespace Content.Shared.NPC.Systems;
 /// </summary>
 public sealed partial class NpcFactionSystem : EntitySystem
 {
-    [Dependency] private readonly EntityLookupSystem _lookup = default!;
-    [Dependency] private readonly IPrototypeManager _proto = default!;
-    [Dependency] private readonly SharedStealthSystem _stealth = default!;
-    [Dependency] private readonly SharedTransformSystem _xform = default!;
-    [Dependency] private readonly IGameTiming _timing = default!;
+    [Robust.Shared.IoC.Dependency] private EntityLookupSystem _lookup = default!;
+    [Robust.Shared.IoC.Dependency] private IPrototypeManager _proto = default!;
+    [Robust.Shared.IoC.Dependency] private SharedStealthSystem _stealth = default!;
+    [Robust.Shared.IoC.Dependency] private SharedTransformSystem _xform = default!;
+
 
     // #Misfits Add - stealth boy users below this visibility are invisible to NPC targeting.
     // Nightkin deep cloak sits at -1 still / 0.1 walking, the normal 0.3 shimmer stays detectable.
@@ -37,19 +35,19 @@ public sealed partial class NpcFactionSystem : EntitySystem
         base.Initialize();
 
         SubscribeLocalEvent<NpcFactionMemberComponent, ComponentStartup>(OnFactionStartup);
-        //SubscribeLocalEvent<PrototypesReloadedEventArgs>(OnProtoReload);
+        SubscribeLocalEvent<PrototypesReloadedEventArgs>(OnProtoReload);
 
         InitializeException();
         InitializeCore();
         InitializeItems();
-        //RefreshFactions();
+        RefreshFactions();
     }
 
-    // private void OnProtoReload(PrototypesReloadedEventArgs obj)
-    // {
-    //     if (obj.WasModified<NpcFactionPrototype>())
-    //         RefreshFactions();
-    // }
+    private void OnProtoReload(PrototypesReloadedEventArgs obj)
+    {
+        if (obj.WasModified<NpcFactionPrototype>())
+            RefreshFactions();
+    }
 
     private void OnFactionStartup(Entity<NpcFactionMemberComponent> ent, ref ComponentStartup args)
     {
@@ -64,6 +62,10 @@ public sealed partial class NpcFactionSystem : EntitySystem
         ent.Comp.FriendlyFactions.Clear();
         ent.Comp.HostileFactions.Clear();
 
+        // we do not refresh "baseFactions". It is meant to be a fallback if an ent has no faction
+        // Might be shitty tbh
+        if (!ent.Comp.Factions.IsSubsetOf(ent.Comp.BaseFactions))
+            ent.Comp.Factions.ExceptWith(ent.Comp.BaseFactions);
         foreach (var faction in ent.Comp.Factions)
         {
             // YAML Linter already yells about this, don't need to log an error here
@@ -72,7 +74,9 @@ public sealed partial class NpcFactionSystem : EntitySystem
 
             ent.Comp.FriendlyFactions.UnionWith(factionData.Friendly);
             ent.Comp.HostileFactions.UnionWith(factionData.Hostile);
+
         }
+
     }
 
     /// <summary>
@@ -109,6 +113,8 @@ public sealed partial class NpcFactionSystem : EntitySystem
     /// </summary>
     public void AddFaction(Entity<NpcFactionMemberComponent?> ent, string faction, bool dirty = true)
     {
+        if (faction == string.Empty)
+            return;
         if (!_proto.HasIndex<NpcFactionPrototype>(faction))
         {
             Log.Error($"Unable to find faction {faction}");
@@ -154,6 +160,8 @@ public sealed partial class NpcFactionSystem : EntitySystem
     /// </summary>
     public void RemoveFaction(Entity<NpcFactionMemberComponent?> ent, string faction, bool dirty = true)
     {
+        if (faction == string.Empty)
+            return;
         if (!_proto.HasIndex<NpcFactionPrototype>(faction))
         {
             Log.Error($"Unable to find faction {faction}");
@@ -167,10 +175,13 @@ public sealed partial class NpcFactionSystem : EntitySystem
             return;
 
         RaiseLocalEvent(ent.Owner, new NpcFactionRemovedEvent(faction));
+        if(ent.Comp.Factions.Count == 0)
+            ent.Comp.Factions.UnionWith(ent.Comp.BaseFactions);
 
         if (dirty)
             RefreshFactions((ent, ent.Comp));
     }
+
 
     /// <summary>
     /// Remove this entity from all factions.
@@ -186,131 +197,124 @@ public sealed partial class NpcFactionSystem : EntitySystem
             RefreshFactions((ent, ent.Comp));
     }
 
-    public IEnumerable<EntityUid> GetNearbyHostiles(Entity<NpcFactionMemberComponent?, FactionExceptionComponent?> ent, float range)
-    {
-        if (!Resolve(ent, ref ent.Comp1, false))
-            return Array.Empty<EntityUid>();
-
-        var hostiles = GetNearbyFactions(ent, range, ent.Comp1.HostileFactions)
-            // ignore mobs that have both hostile faction and the same faction,
-            // otherwise having multiple factions is strictly negative
-            .Where(target => !IsEntityFriendly((ent, ent.Comp1), target));
-        if (!Resolve(ent, ref ent.Comp2, false))
-            return hostiles;
-
-        // ignore anything from enemy faction that we are explicitly friendly towards
-        var faction = (ent.Owner, ent.Comp2);
-        return hostiles
-            .Union(GetHostiles(faction))
-            .Where(target => !IsIgnored(faction, target));
-    }
-
-    public IEnumerable<EntityUid> GetNearbyFriendlies(Entity<NpcFactionMemberComponent?> ent, float range)
+    public IEnumerable<EntityUid> GetNearbyHostiles(Entity<NpcFactionMemberComponent?> ent, float range)
     {
         if (!Resolve(ent, ref ent.Comp, false))
             return Array.Empty<EntityUid>();
 
-        return GetNearbyFactions(ent, range, ent.Comp.FriendlyFactions);
+        return GetNearbyHostiles(ent,ent.Comp, range);
     }
 
-    private IEnumerable<EntityUid> GetNearbyFactions(EntityUid entity, float range, HashSet<ProtoId<NpcFactionPrototype>> factions)
+    public IEnumerable<EntityUid> GetNearbyFriends(Entity<NpcFactionMemberComponent?> ent, float range)
+    {
+        if (!Resolve(ent, ref ent.Comp, false))
+            return Array.Empty<EntityUid>();
+
+        return GetNearbyFriends(ent, ent.Comp, range);
+    }
+
+
+    private IEnumerable<EntityUid> GetNearbyFriends(EntityUid entity, NpcFactionMemberComponent comp , float range)
     {
         var xform = Transform(entity);
         // #Cythisiax Changed - only look where living mobs and players can be. Skips things with no solid body
         // (lights, markers) and stops opening every locker and backpack in range, which was a big part of the AI cost.
         // This means mobs no longer spot players hiding inside lockers and crates.
-        const LookupFlags mobFlags = LookupFlags.Dynamic | LookupFlags.Static | LookupFlags.Sensors;
+        const LookupFlags mobFlags = LookupFlags.Dynamic | LookupFlags.Static;
         foreach (var ent in _lookup.GetEntitiesInRange<NpcFactionMemberComponent>(_xform.GetMapCoordinates((entity, xform)), range, mobFlags))
         {
             if (ent.Owner == entity)
                 continue;
 
-            if (!factions.Overlaps(ent.Comp.Factions))
-                continue;
-
             // #Misfits Add - deeply cloaked stealth boy users don't show up on NPC
             // senses, unless a recent attack has given them away.
-            if (TryComp<StealthBoyActiveComponent>(ent.Owner, out var active) &&
-                _timing.CurTime >= active.RevealedUntil &&
-                TryComp<StealthComponent>(ent.Owner, out var stealth) &&
-                stealth.Enabled &&
-                _stealth.GetVisibility(ent.Owner, stealth) <= NpcDetectionVisibility)
+            if (_stealth.GetVisibility(ent.Owner) <= NpcDetectionVisibility ||
+                !IsEntityFriendly(comp,ent))
                 continue;
 
             yield return ent.Owner;
         }
     }
+    private IEnumerable<EntityUid> GetNearbyHostiles(EntityUid entity, NpcFactionMemberComponent comp , float range)
+    {
+        var xform = Transform(entity);
 
+        const LookupFlags mobFlags = LookupFlags.Dynamic | LookupFlags.Static;
+        foreach (var ent in _lookup.GetEntitiesInRange<NpcFactionMemberComponent>(_xform.GetMapCoordinates((entity, xform)), range, mobFlags))
+        {
+            if (ent.Owner == entity)
+                continue;
+
+            if (_stealth.GetVisibility(ent.Owner) <= NpcDetectionVisibility ||
+                !IsEntityHostile(comp,ent))
+                continue;
+
+            yield return ent.Owner;
+        }
+    }
     /// <remarks>
     /// 1-way and purely faction based, ignores faction exception.
     /// </remarks>
-    public bool IsEntityFriendly(Entity<NpcFactionMemberComponent?> ent, Entity<NpcFactionMemberComponent?> other)
+    public bool IsEntityFriendly(Entity<NpcFactionMemberComponent?> source, Entity<NpcFactionMemberComponent?> target)
     {
-        if (!Resolve(ent, ref ent.Comp, false) || !Resolve(other, ref other.Comp, false))
+        if (!Resolve(source, ref source.Comp, false) || !Resolve(target, ref target.Comp, false))
             return false;
 
-        // #Cythisiax Changed - same result as before, but without building a throwaway list for every mob it checks
-        var shared = false;
-        foreach (var faction in ent.Comp.Factions)
-        {
-            if (!other.Comp.Factions.Contains(faction))
-                continue;
-
-            if (_factions[faction].IsHostileToSelf)
-                return false;
-
-            shared = true;
-        }
-
-        return shared || ent.Comp.FriendlyFactions.Overlaps(other.Comp.Factions);
+        return source.Comp.FriendlyFactions.Overlaps(target.Comp.Factions) ||
+            source.Comp.ExceptionalFriendlies.Contains(target.Owner);
     }
 
-    public bool IsEntityHostile(Entity<NpcFactionMemberComponent?, FactionExceptionComponent?> ent, Entity<NpcFactionMemberComponent?> other)
+    public bool IsEntityHostile(Entity<NpcFactionMemberComponent?> source, Entity<NpcFactionMemberComponent?> target)
     {
-        if (!Resolve(ent, ref ent.Comp1, false) || !Resolve(other, ref other.Comp, false))
+        if (!Resolve(source, ref source.Comp, false) || !Resolve(target, ref target.Comp, false) )
             return false;
 
-        foreach (var faction in ent.Comp1.HostileFactions)
-        {
-            if (other.Comp.Factions.Contains(faction))
-                return true;
-        }
-
-        return Resolve(ent, ref ent.Comp2, false) && IsAggroed((ent.Owner, ent.Comp2), other.Owner);
+        return source.Comp.HostileFactions.Overlaps(target.Comp.Factions) ||
+            source.Comp.ExceptionalHostiles.Contains(target.Owner);
     }
 
-    public bool IsFactionFriendly(string target, string with)
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public bool IsEntityHostile(NpcFactionMemberComponent source, Entity<NpcFactionMemberComponent> target)
     {
-        return _factions[target].Friendly.Contains(with) && _factions[with].Friendly.Contains(target);
+        return source.HostileFactions.Overlaps(target.Comp.Factions) && !source.ExceptionalFriendlies.Contains(target.Owner);
+    }
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public bool IsEntityFriendly(NpcFactionMemberComponent source, Entity<NpcFactionMemberComponent> target)
+    {
+        return source.FriendlyFactions.Overlaps(target.Comp.Factions) || source.ExceptionalFriendlies.Contains(target.Owner);
     }
 
-    public bool IsFactionFriendly(string target, Entity<NpcFactionMemberComponent?> with)
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public bool IsFactionFriendlyGlobal(string target, string with)
+    {
+        return _factions[with].Friendly.Contains(target);
+    }
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public bool IsFactionHostileGlobal(string target, string with)
+    {
+        return _factions[with].Hostile.Contains(target);
+    }
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public bool IsFactionNeutralGlobal(string target, string with)
+    {
+        return !IsFactionFriendlyGlobal(target, with) && !IsFactionHostileGlobal(target, with);
+    }
+    public bool IsFactionFriendlyGlobal(string target, Entity<NpcFactionMemberComponent?> with)
     {
         if (!Resolve(with, ref with.Comp, false))
             return false;
 
-        return with.Comp.Factions.All(x => IsFactionFriendly(target, x)) ||
-               with.Comp.FriendlyFactions.Contains(target);
+        return with.Comp.Factions.All(x => IsFactionFriendlyGlobal(target, x));
     }
 
-    public bool IsFactionHostile(string target, string with)
-    {
-        return _factions[target].Hostile.Contains(with) && _factions[with].Hostile.Contains(target);
-    }
-
-    public bool IsFactionHostile(string target, Entity<NpcFactionMemberComponent?> with)
+    public bool IsFactionHostileGlobal(string target, Entity<NpcFactionMemberComponent?> with)
     {
         if (!Resolve(with, ref with.Comp, false))
             return false;
 
-        return with.Comp.Factions.All(x => IsFactionHostile(target, x)) ||
-               with.Comp.HostileFactions.Contains(target);
+        return with.Comp.Factions.All(x => IsFactionHostileGlobal(target, x));
     }
 
-    public bool IsFactionNeutral(string target, string with)
-    {
-        return !IsFactionFriendly(target, with) && !IsFactionHostile(target, with);
-    }
 
     /// <summary>
     /// Makes the source faction friendly to the target faction, 1-way.
@@ -358,21 +362,19 @@ public sealed partial class NpcFactionSystem : EntitySystem
 
     private void RefreshFactions()
     {
+
         _factions = _proto.EnumeratePrototypes<NpcFactionPrototype>().ToFrozenDictionary(
             faction => faction.ID,
             faction => new FactionData
             {
-                IsHostileToSelf = faction.Hostile.Contains(faction.ID),
+                BaseFactions = faction.BaseFactions.ToHashSet(),
                 Friendly = faction.Friendly.ToHashSet(),
                 Hostile = faction.Hostile.ToHashSet()
             });
 
         var query = AllEntityQuery<NpcFactionMemberComponent>();
         while (query.MoveNext(out var uid, out var comp))
-        {
-            comp.FriendlyFactions.Clear();
-            comp.HostileFactions.Clear();
             RefreshFactions((uid, comp));
-        }
+
     }
 }

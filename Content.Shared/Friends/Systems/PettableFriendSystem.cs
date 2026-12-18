@@ -47,16 +47,20 @@ public sealed class PettableFriendSystem : EntitySystem
 
         // you have made a new friend :)
         _popup.PopupClient(Loc.GetString(comp.SuccessString, ("target", uid)), user, user);
-        _factionException.IgnoreEntity(exception, user);
+        _factionException.IgnoreEntity(uid, user);
         args.Handled = true;
     }
 
     private void OnRehydrated(Entity<PettableFriendComponent> ent, ref GotRehydratedEvent args)
     {
         // can only pet before hydrating, after that the fish cannot be negotiated with
-        if (!TryComp<FactionExceptionComponent>(ent, out var comp))
+        if (!TryComp<NpcFactionMemberComponent>(ent, out var comp))
             return;
 
-        _factionException.IgnoreEntities(args.Target, comp.Ignored);
+        foreach(var ignore in comp.ExceptionalIgnored)
+        {
+            _factionException.IgnoreEntity(ignore ,args.Target);
+        }
+
     }
 }

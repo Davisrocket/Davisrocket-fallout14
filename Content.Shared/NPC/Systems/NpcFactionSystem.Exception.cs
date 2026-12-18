@@ -59,99 +59,81 @@ public sealed partial class NpcFactionSystem
         return ent.Comp.Ignored.Contains(target);
     }
 
-    /// <summary>
-    /// Returns the specific hostile entities for a given entity.
-    /// </summary>
-    public IEnumerable<EntityUid> GetHostiles(Entity<FactionExceptionComponent?> ent)
-    {
-        if (!Resolve(ent, ref ent.Comp, false))
-            return Array.Empty<EntityUid>();
+    // /// <summary>
+    // /// Returns the specific hostile entities for a given entity.
+    // /// </summary>
+    // public IEnumerable<EntityUid> GetHostiles(Entity<FactionExceptionComponent?> ent)
+    // {
+    //     if (!Resolve(ent, ref ent.Comp, false))
+    //         return Array.Empty<EntityUid>();
+    //
+    //     // evil c#
+    //     return ent.Comp!.Hostiles;
+    // }
+    //
 
-        // evil c#
-        return ent.Comp!.Hostiles;
-    }
-
-    public bool IsAggroed(Entity<FactionExceptionComponent?> ent, EntityUid target)
-    {
-        if (!Resolve(ent, ref ent.Comp, false))
-            return false;
-
-        return ent.Comp.Hostiles.Contains(target);
-    }
 
     /// <summary>
-    /// Prevents an entity from an enemy faction from being attacked
+    /// target will ignore entity even if enemy or ally
     /// </summary>
-    public void IgnoreEntity(Entity<FactionExceptionComponent?> ent, Entity<FactionExceptionTrackerComponent?> target)
+    public void IgnoreEntity(EntityUid ent, Entity<NpcFactionMemberComponent?> target)
     {
-        ent.Comp ??= EnsureComp<FactionExceptionComponent>(ent);
-        ent.Comp.Ignored.Add(target);
-        target.Comp ??= EnsureComp<FactionExceptionTrackerComponent>(target);
-        target.Comp.Entities.Add(ent);
+        target.Comp ??= EnsureComp<NpcFactionMemberComponent>(target);
+        target.Comp.ExceptionalIgnored.Add(ent);
     }
 
     /// <summary>
     /// #Misfits Change: Stops preventing an entity from an enemy faction from being attacked.
     /// </summary>
-    public void UnignoreEntity(Entity<FactionExceptionComponent?> ent, EntityUid target)
+    public void UnignoreEntity(Entity<NpcFactionMemberComponent?> target, EntityUid ent)
     {
-        if (!Resolve(ent, ref ent.Comp, false))
+        if (!Resolve(target, ref target.Comp, false))
             return;
-
-        if (!ent.Comp.Ignored.Remove(target) || !_trackerQuery.TryGetComponent(target, out var tracker))
-            return;
-
-        tracker.Entities.Remove(ent);
+        target.Comp.ExceptionalIgnored.Remove(ent);
     }
 
-    /// <summary>
-    /// Prevents a list of entities from an enemy faction from being attacked
-    /// </summary>
-    public void IgnoreEntities(Entity<FactionExceptionComponent?> ent, IEnumerable<EntityUid> ignored)
-    {
-        ent.Comp ??= EnsureComp<FactionExceptionComponent>(ent);
-        foreach (var ignore in ignored)
-        {
-            IgnoreEntity(ent, ignore);
-        }
-    }
+    // /// <summary>
+    // /// Prevents a list of entities from an enemy faction from being attacked
+    // /// </summary>
+    // public void IgnoreEntities(Entity<FactionExceptionComponent?> ent, IEnumerable<EntityUid> ignored)
+    // {
+    //     ent.Comp ??= EnsureComp<FactionExceptionComponent>(ent);
+    //     foreach (var ignore in ignored)
+    //     {
+    //         IgnoreEntity(ent, ignore);
+    //     }
+    // }
 
     /// <summary>
     /// Makes an entity always be considered hostile.
     /// </summary>
-    public void AggroEntity(Entity<FactionExceptionComponent?> ent, Entity<FactionExceptionTrackerComponent?> target)
+    public void AggroEntity(EntityUid ent, Entity<NpcFactionMemberComponent?> target)
     {
-        ent.Comp ??= EnsureComp<FactionExceptionComponent>(ent);
-        ent.Comp.Hostiles.Add(target);
-        target.Comp ??= EnsureComp<FactionExceptionTrackerComponent>(target);
-        target.Comp.Entities.Add(ent);
+        target.Comp ??= EnsureComp<NpcFactionMemberComponent>(target);
+        target.Comp.ExceptionalHostiles.Add(ent);
     }
 
     /// <summary>
     /// Makes an entity no longer be considered hostile, if it was.
     /// Doesn't apply to regular faction hostilities.
     /// </summary>
-    public void DeAggroEntity(Entity<FactionExceptionComponent?> ent, EntityUid target)
+    public void DeAggroEntity(Entity<NpcFactionMemberComponent?> target, EntityUid ent)
     {
-        if (!Resolve(ent, ref ent.Comp, false))
+        if (!Resolve(target, ref target.Comp, false))
             return;
-
-        if (!ent.Comp.Hostiles.Remove(target) || !_trackerQuery.TryGetComponent(target, out var tracker))
-            return;
-
-        tracker.Entities.Remove(ent);
+        target.Comp.ExceptionalHostiles.Remove(ent);
     }
 
     /// <summary>
     /// Makes a list of entities no longer be considered hostile, if it was.
     /// Doesn't apply to regular faction hostilities.
     /// </summary>
-    public void AggroEntities(Entity<FactionExceptionComponent?> ent, IEnumerable<EntityUid> entities)
-    {
-        ent.Comp ??= EnsureComp<FactionExceptionComponent>(ent);
-        foreach (var uid in entities)
-        {
-            AggroEntity(ent, uid);
-        }
-    }
+    // public void AggroEntities(Entity<FactionExceptionComponent?> ent, IEnumerable<EntityUid> entities)
+    // {
+    //     ent.Comp ??= EnsureComp<FactionExceptionComponent>(ent);
+    //     foreach (var uid in entities)
+    //     {
+    //         AggroEntity(ent, uid);
+    //     }
+    // }
 }

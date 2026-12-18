@@ -332,7 +332,7 @@ namespace Content.Server.NPC.Systems
             }
 
             _npcFaction.AddFriendlyEntity(target, user);
-            _npcFaction.IgnoreEntity(target, user);
+            _npcFaction.IgnoreEntity(user, target);
             var recruited = EnsureComp<RecruitedFollowerComponent>(target);
             recruited.Commander = user;
             if (string.IsNullOrEmpty(recruited.OriginalRootTask))
@@ -355,7 +355,7 @@ namespace Content.Server.NPC.Systems
                 return;
 
             _npcFaction.AddFriendlyEntity(pet, commander);
-            _npcFaction.IgnoreEntity(pet, commander);
+            _npcFaction.IgnoreEntity(commander, pet);
 
             var recruited = EnsureComp<RecruitedFollowerComponent>(pet);
             recruited.Commander = commander;
@@ -433,10 +433,10 @@ namespace Content.Server.NPC.Systems
             htn.Blackboard.Remove<PathResultEvent>("TargetPathfind");
             htn.Blackboard.Remove<PathResultEvent>(NPCBlackboard.PathfindKey);
 
-            if (TryComp<FactionExceptionComponent>(htn.Owner, out var factionException) && factionException.Hostiles.Count > 0)
+            if (TryComp<NpcFactionMemberComponent>(htn.Owner, out var factionException))
             {
-                var hostilesToClear = new List<EntityUid>(factionException.Hostiles);
-                foreach (var hostile in hostilesToClear)
+
+                foreach (var hostile in factionException.ExceptionalHostiles)
                     _npcFaction.DeAggroEntity((htn.Owner, factionException), hostile);
             }
         }

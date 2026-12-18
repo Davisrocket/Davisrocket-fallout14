@@ -32,6 +32,9 @@ using Robust.Shared.Prototypes;
 using Robust.Shared.Timing; // #Cythisiax Added - for the per tick enemy list
 using Robust.Shared.Utility;
 using System.Linq;
+using Content.Shared.Stealth;
+using MathNet.Numerics;
+
 
 namespace Content.Server.NPC.Systems;
 
@@ -40,29 +43,29 @@ namespace Content.Server.NPC.Systems;
 /// </summary>
 public sealed class NPCUtilitySystem : EntitySystem
 {
-    [Dependency] private readonly IPrototypeManager _proto = default!;
-    [Dependency] private readonly ContainerSystem _container = default!;
-    [Dependency] private readonly DrinkSystem _drink = default!;
-    [Dependency] private readonly EntityLookupSystem _lookup = default!;
-    [Dependency] private readonly FoodSystem _food = default!;
-    [Dependency] private readonly InventorySystem _inventory = default!;
-    [Dependency] private readonly MobStateSystem _mobState = default!;
-    [Dependency] private readonly NpcFactionSystem _npcFaction = default!;
-    [Dependency] private readonly OpenableSystem _openable = default!;
-    [Dependency] private readonly PuddleSystem _puddle = default!;
-    [Dependency] private readonly SharedTransformSystem _transform = default!;
-    [Dependency] private readonly SolutionContainerSystem _solutions = default!;
-    [Dependency] private readonly WeldableSystem _weldable = default!;
-    [Dependency] private readonly ExamineSystemShared _examine = default!;
-    [Dependency] private readonly EntityWhitelistSystem _whitelistSystem = default!;
-    [Dependency] private readonly WeatherSystem _weather = default!;
-    [Dependency] private readonly IGameTiming _timing = default!; // #Cythisiax Added
+    [Dependency] private IPrototypeManager _proto = default!;
+    [Dependency] private ContainerSystem _container = default!;
+    [Dependency] private DrinkSystem _drink = default!;
+    [Dependency] private EntityLookupSystem _lookup = default!;
+    [Dependency] private FoodSystem _food = default!;
+    [Dependency] private InventorySystem _inventory = default!;
+    [Dependency] private MobStateSystem _mobState = default!;
+    [Dependency] private NpcFactionSystem _npcFaction = default!;
+    [Dependency] private OpenableSystem _openable = default!;
+    [Dependency] private PuddleSystem _puddle = default!;
+    [Dependency] private SharedTransformSystem _transform = default!;
+    [Dependency] private SolutionContainerSystem _solutions = default!;
+    [Dependency] private WeldableSystem _weldable = default!;
+    [Dependency] private ExamineSystemShared _examine = default!;
+    [Dependency] private EntityWhitelistSystem _whitelistSystem = default!;
+    [Dependency] private WeatherSystem _weather = default!;
+    [Dependency] private IGameTiming _timing = default!; // #Cythisiax Added
+    [Dependency] private SharedStealthSystem _stealth = default!;
 
     // #Cythisiax Added - each mob's list of nearby enemies, kept for the rest of the tick. A ranged mob looks
     // for something to shoot, then for something to melee, and both scanned the same area. Now the second one
     // reuses the first list instead of scanning again.
-    private readonly Dictionary<EntityUid, (float Vision, List<EntityUid> Hostiles)> _hostileCache = new();
-    private readonly Stack<List<EntityUid>> _spareHostileLists = new();
+    private readonly Dictionary<EntityUid, (float Vision, HashSet<EntityUid> Hostiles)> _hostileCache = new(256);
     private GameTick _hostileCacheTick;
 
     private EntityQuery<PuddleComponent> _puddleQuery;
@@ -76,6 +79,8 @@ public sealed class NPCUtilitySystem : EntitySystem
     private HashSet<Entity<IComponent>> _entitySet = new();
     private List<EntityPrototype.ComponentRegistryEntry> _compTypes = new();
 
+
+    private const float NpcDetectionVisibility = 0.15f;
     public override void Initialize()
     {
         base.Initialize();
@@ -460,17 +465,16 @@ public sealed class NPCUtilitySystem : EntitySystem
             }
             case NearbyHostilesQuery:
             {
-                // #Cythisiax Changed - reuse this tick's enemy list if this mob already looked
-                foreach (var ent in GetNearbyHostilesThisTick(owner, vision))
+                if(ShouldReuseLookup(owner,vision))
                 {
-                    if (!CanUseNearbyHostile(owner, ent, blackboard))
-                        continue;
-
-                    if (!_weather.CanSeeThroughWeather(owner, ent))
-                        continue;
-
-                    entities.Add(ent);
+                    entities = _hostileCache[owner].Hostiles;
+                    break;
                 }
+
+                var newSet = (vision, entities);
+
+                foreach (var ent in _npcFaction.GetNearbyHostiles(owner, vision))
+                    newSet.entities.Add(ent);
                 break;
             }
             default:
@@ -478,77 +482,37 @@ public sealed class NPCUtilitySystem : EntitySystem
         }
     }
 
-    // #Cythisiax Added - scans for enemies once per mob per tick, any repeat in the same tick gets the saved list
-    private List<EntityUid> GetNearbyHostilesThisTick(EntityUid owner, float vision)
+    /// <summary>
+    /// For NPCs scanning for enemies.
+    /// First scan/query saves results to a list. The list is replaced either after a tick interval
+    /// </summary>
+    /// <param name="owner">scanning NPC</param>
+    /// <param name="vision">scan range</param>
+    private bool ShouldReuseLookup(EntityUid owner, float vision)
     {
+        const int tickInterval = 5;
         var tick = _timing.CurTick;
-        if (tick != _hostileCacheTick)
+        if (tick > _hostileCacheTick)
         {
             foreach (var (_, saved) in _hostileCache)
-            {
                 saved.Hostiles.Clear();
-                _spareHostileLists.Push(saved.Hostiles);
-            }
 
             _hostileCache.Clear();
-            _hostileCacheTick = tick;
-        }
-
-        List<EntityUid> list;
-        if (_hostileCache.TryGetValue(owner, out var cached))
-        {
-            if (cached.Vision.Equals(vision))
-                return cached.Hostiles;
-
-            // same mob asked with a different range, so start its list over
-            list = cached.Hostiles;
-            list.Clear();
-        }
-        else
-        {
-            list = _spareHostileLists.Count > 0 ? _spareHostileLists.Pop() : new List<EntityUid>();
-        }
-
-        list.AddRange(_npcFaction.GetNearbyHostiles(owner, vision));
-        _hostileCache[owner] = (vision, list);
-        return list;
-    }
-
-    private bool CanUseNearbyHostile(EntityUid owner, EntityUid target, NPCBlackboard blackboard)
-    {
-        if (!HasComp<ZaxUnitComponent>(owner))
-            return true;
-
-        if (blackboard.TryGetValue<EntityUid>(NPCBlackboard.CurrentOrderedTarget, out var orderedTarget, EntityManager) &&
-            orderedTarget == target)
-        {
-            return true;
-        }
-
-        if (IsProtectedZaxNaturalTarget(target))
-        {
+            _hostileCacheTick = tick+tickInterval;
             return false;
         }
 
-        // #Misfits Change - ZAX opportunistic targeting only considers naturally hostile NPC factions.
-        // Current ordered targets are reserved for explicit Station AI engage orders and direct retaliation.
-        if (!TryComp<NpcFactionMemberComponent>(owner, out var ownerFaction) ||
-            !TryComp<NpcFactionMemberComponent>(target, out var targetFaction))
+        const float bigEpsilon = 0.1f;
+        if (!_hostileCache.TryGetValue(owner, out var cached) || !(bigEpsilon >= MathF.Abs( vision - cached.Vision)))
         {
+            //cached.Hostiles.Clear(); // we might use the list tied to this vision later
             return false;
         }
 
-        return targetFaction.Factions.Any(faction => _npcFaction.IsFactionHostile(faction, (owner, ownerFaction))) &&
-            !_npcFaction.IsEntityFriendly(owner, target);
+        return true;
     }
 
-    private bool IsProtectedZaxNaturalTarget(EntityUid target)
-    {
-        return HasComp<ActorComponent>(target) ||
-            HasComp<BorgChassisComponent>(target) ||
-            HasComp<ZaxUnitComponent>(target) ||
-            HasComp<MisfitsC27Component>(target);
-    }
+
 
     private void RecursiveAdd(EntityUid uid, HashSet<EntityUid> entities)
     {

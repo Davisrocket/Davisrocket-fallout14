@@ -62,7 +62,7 @@ public sealed class NPCRetaliationSystem : EntitySystem
             return;
 
         var assistRange = GetAssistRange(victim);
-        foreach (var friendly in _npcFaction.GetNearbyFriendlies((victim, victimFaction), assistRange))
+        foreach (var friendly in _npcFaction.GetNearbyFriends((victim, victimFaction), assistRange))
         {
             if (!TryComp<NPCRetaliationComponent>(friendly, out var retaliation))
                 continue;
@@ -100,10 +100,7 @@ public sealed class NPCRetaliationSystem : EntitySystem
             return false;
         }
 
-        // #Misfits Change - ZAX NPCs only retaliate against genuinely hostile NPC factions.
-        // Player-controlled attackers are valid only when they directly damage the ZAX unit.
-        if (HasComp<ZaxUnitComponent>(ent.Owner) && !CanZaxRetaliateAgainst(ent.Owner, target))
-            return false;
+
 
         if (!ent.Comp.RetaliateFriendlies
             && _npcFaction.IsEntityFriendly(ent.Owner, target))
@@ -128,26 +125,13 @@ public sealed class NPCRetaliationSystem : EntitySystem
         return true;
     }
 
-    private bool CanZaxRetaliateAgainst(EntityUid uid, EntityUid target)
-    {
-        if (HasComp<ActorComponent>(target))
-            return true;
-
-        if (HasComp<MisfitsC27Component>(target) ||
-            !HasComp<NpcFactionMemberComponent>(target))
-        {
-            return false;
-        }
-
-        return _npcFaction.IsEntityHostile(uid, target);
-    }
 
     public override void Update(float frameTime)
     {
         base.Update(frameTime);
 
-        var query = EntityQueryEnumerator<NPCRetaliationComponent, FactionExceptionComponent>();
-        while (query.MoveNext(out var uid, out var retaliationComponent, out var factionException))
+        var query = EntityQueryEnumerator<NPCRetaliationComponent>();
+        while (query.MoveNext(out var uid, out var retaliationComponent))
         {
             // TODO: can probably reuse this allocation and clear it
             foreach (var entity in new ValueList<EntityUid>(retaliationComponent.AttackMemories.Keys))
@@ -155,7 +139,7 @@ public sealed class NPCRetaliationSystem : EntitySystem
                 if (!TerminatingOrDeleted(entity) && _timing.CurTime < retaliationComponent.AttackMemories[entity])
                     continue;
 
-                _npcFaction.DeAggroEntity((uid, factionException), entity);
+                _npcFaction.DeAggroEntity(uid, entity);
                 // TODO: should probably remove the AttackMemory, thats the whole point of the ValueList right??
             }
         }

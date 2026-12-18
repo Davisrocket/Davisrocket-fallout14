@@ -61,7 +61,7 @@
 
 - type: npcFaction
   id: BasicFactionTurret
-  parent: [BasicFaction,FactionHostile,FactionAreaHostile, PlayerHostile]
+  parent: [NeutralHostile,BasicFaction,FactionHostile,FactionAreaHostile, PlayerHostile]
   abstract: true
 
 - type: npcFaction
@@ -79,6 +79,9 @@
 # Neutral. Always on all players
 - type: npcFaction
   id: F14SimpleNeutral
+  baseFactions:
+  - F14SimpleNeutral
+
 
 # Vanilla ass non-faction
 - type: npcFaction

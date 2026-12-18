@@ -1,8 +1,6 @@
-using Robust.Shared.Prototypes;
 using Robust.Shared.Serialization.Manager;
 using Robust.Shared.Serialization.Markdown;
 using Robust.Shared.Serialization.Markdown.Mapping;
-using Robust.Shared.Serialization.Markdown.Sequence;
 using Robust.Shared.Serialization.Markdown.Validation;
 using Robust.Shared.Serialization.Markdown.Value;
 using Robust.Shared.Serialization.TypeSerializers.Implementations.Custom.Prototype.Array;
@@ -35,6 +33,9 @@ public sealed partial class NpcFactionPrototype : IPrototype, IInheritingPrototy
     public bool AllowSelfHate = false;
 
     [DataField,AlwaysPushInheritance]
+    public List<ProtoId<NpcFactionPrototype>> BaseFactions = new();
+
+    [DataField,AlwaysPushInheritance]
     public List<ProtoId<NpcFactionPrototype>> Friendly = new();
 
     [DataField,AlwaysPushInheritance]
@@ -58,6 +59,8 @@ public sealed partial class NpcFactionPrototype : IPrototype, IInheritingPrototy
         var friends = node.ContainsKey("friendly") ? serializationManager.Read<List<ProtoId<NpcFactionPrototype>>>(node.Get("friendly"),notNullableOverride: true)
             : new List<ProtoId<NpcFactionPrototype>>();
         var hostiles = node.ContainsKey("hostile") ? serializationManager.Read<List<ProtoId<NpcFactionPrototype>>>(node.Get("hostile"),notNullableOverride: true)
+            : new List<ProtoId<NpcFactionPrototype>>();
+        var baseFactions = node.ContainsKey("baseFactions") ? serializationManager.Read<List<ProtoId<NpcFactionPrototype>>>(node.Get("baseFactions"),notNullableOverride: true)
             : new List<ProtoId<NpcFactionPrototype>>();
 
         var abstrct = node.ContainsKey("abstract") && node.Get<ValueDataNode>("abstract").AsBool();
@@ -85,8 +88,9 @@ public sealed partial class NpcFactionPrototype : IPrototype, IInheritingPrototy
             ID = id,
             FriendlyOverwrites = fRem,
             AllowSelfHate = selfHate,
+            BaseFactions = baseFactions,
             Friendly = friends,
-            Hostile = hostiles
+            Hostile = hostiles,
         };
 
         return npcFact;
@@ -106,7 +110,7 @@ public sealed partial class NpcFactionPrototype : IPrototype, IInheritingPrototy
 public record struct FactionData
 {
     [ViewVariables]
-    public bool IsHostileToSelf;
+    public HashSet<ProtoId<NpcFactionPrototype>> BaseFactions;
 
     [ViewVariables]
     public HashSet<ProtoId<NpcFactionPrototype>> Friendly;
