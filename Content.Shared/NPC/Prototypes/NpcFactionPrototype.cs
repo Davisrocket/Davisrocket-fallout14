@@ -15,6 +15,8 @@ namespace Content.Shared.NPC.Prototypes;
 [Prototype("npcFaction"),TypeSerializer]
 public sealed partial class NpcFactionPrototype : IPrototype, IInheritingPrototype, ITypeReader<NpcFactionPrototype, MappingDataNode>
 {
+    [Dependency] private IPrototypeManager _proto = default!;
+
     [ParentDataField(typeof(AbstractPrototypeIdArraySerializer<NpcFactionPrototype>))]
     public string[]? Parents { get; private set; }
 
@@ -100,7 +102,12 @@ public sealed partial class NpcFactionPrototype : IPrototype, IInheritingPrototy
         IDependencyCollection dependencies,
         ISerializationContext? context = null)
     {
-        return serializationManager.ValidateNode<MappingDataNode>(node, context);
+        if (_proto.TryGetKindFrom<NpcFactionPrototype>(out _) && node.TryGetValue("id", out var dataNode) && _proto.HasMapping<NpcFactionPrototype>(((ValueDataNode)dataNode).Value))
+            return new ValidatedValueNode(node);
+        if(!node.TryGetValue("id", out var dataNode2))
+            return new ErrorNode(node, $"{nameof(NpcFactionPrototype)} doesnt have an id");
+
+        return new ErrorNode(node, $"No {nameof(NpcFactionPrototype)} with id {((ValueDataNode)dataNode2).Value} found ");
     }
 }
 
