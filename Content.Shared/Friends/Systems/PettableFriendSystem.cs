@@ -10,18 +10,18 @@ namespace Content.Shared.Friends.Systems;
 
 public sealed class PettableFriendSystem : EntitySystem
 {
-    [Dependency] private readonly NpcFactionSystem _factionException = default!;
+    [Dependency] private readonly NpcFactionSystem _factionSystem = default!;
     [Dependency] private readonly SharedPopupSystem _popup = default!;
     [Dependency] private readonly UseDelaySystem _useDelay = default!;
 
-    private EntityQuery<FactionExceptionComponent> _exceptionQuery;
+    private EntityQuery<NpcFactionMemberComponent> _factionQuery;
     private EntityQuery<UseDelayComponent> _useDelayQuery;
 
     public override void Initialize()
     {
         base.Initialize();
 
-        _exceptionQuery = GetEntityQuery<FactionExceptionComponent>();
+        _factionQuery = GetEntityQuery<NpcFactionMemberComponent>();
         _useDelayQuery = GetEntityQuery<UseDelayComponent>();
 
         SubscribeLocalEvent<PettableFriendComponent, UseInHandEvent>(OnUseInHand);
@@ -32,14 +32,14 @@ public sealed class PettableFriendSystem : EntitySystem
     {
         var (uid, comp) = ent;
         var user = args.User;
-        if (args.Handled || !_exceptionQuery.TryGetComponent(uid, out var exceptionComp))
+        if (args.Handled || !_factionQuery.TryGetComponent(uid, out var factComp))
             return;
 
         if (_useDelayQuery.TryGetComponent(uid, out var useDelay) && !_useDelay.TryResetDelay((uid, useDelay), true))
             return;
 
-        var exception = (uid, exceptionComp);
-        if (_factionException.IsIgnored(exception, user))
+        Entity<NpcFactionMemberComponent> exception = (uid, factComp);
+        if (_factionSystem.IsIgnored(user, exception))
         {
             _popup.PopupClient(Loc.GetString(comp.FailureString, ("target", uid)), user, user);
             return;
@@ -47,7 +47,7 @@ public sealed class PettableFriendSystem : EntitySystem
 
         // you have made a new friend :)
         _popup.PopupClient(Loc.GetString(comp.SuccessString, ("target", uid)), user, user);
-        _factionException.IgnoreEntity(uid, user);
+        _factionSystem.IgnoreEntity(uid, user);
         args.Handled = true;
     }
 
@@ -59,7 +59,7 @@ public sealed class PettableFriendSystem : EntitySystem
 
         foreach(var ignore in comp.ExceptionalIgnored)
         {
-            _factionException.IgnoreEntity(ignore ,args.Target);
+            _factionSystem.IgnoreEntity(ignore ,args.Target);
         }
 
     }

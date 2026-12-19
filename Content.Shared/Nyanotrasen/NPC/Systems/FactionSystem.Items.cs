@@ -26,28 +26,34 @@ public sealed partial class NpcFactionSystem
 
     private void OnEject(Entity<ClothingAddFactionComponent> ent, ref EntRemovedFromContainerMessage ev)
     {
+        var pda = ev.Container.Owner;
 
-        if (!HasComp<PdaComponent>(ev.Container.Owner) ||
-            !TryComp<ClothingAddFactionComponent>(ev.Container.Owner, out var clothingComp) ||
-            !clothingComp.IsActive)
+        if (!HasComp<PdaComponent>(pda) ||
+            !TryComp<ClothingAddFactionComponent>(pda, out var clothingComp))
             return;
-        // basically comp.IsActive means this assert is true
-        DebugTools.Assert(PdaInIdSlot(ev.Container.Owner, out _));
 
-        RemoveFaction(ent.Owner,clothingComp.Faction);
+        Dirty(pda, clothingComp);
+        var prevFaction = clothingComp.Faction;
         clothingComp.IsActive = false;
         clothingComp.Faction = string.Empty;
+
+        if (!PdaInIdSlot(pda, out var pdaWearer))
+            return;
+
+        RemoveFaction(pdaWearer.Value,prevFaction);
+
     }
 
     private void OnInsert(Entity<ClothingAddFactionComponent> ent, ref EntGotInsertedIntoContainerMessage ev)
     {
-        if (!CardInValidPda(ev.Container.Owner,ent))
+        var pda = ev.Container.Owner;
+        if (!CardInValidPda(pda,ent))
             return;
 
-        var factionAddComp = EnsureComp<ClothingAddFactionComponent>(ev.Container.Owner);
+        var factionAddComp = EnsureComp<ClothingAddFactionComponent>(pda);
         factionAddComp.Faction = ent.Comp.Faction;
-
-        if (!PdaInIdSlot(ev.Container.Owner, out var pdaWearer))
+        Dirty(pda, factionAddComp);
+        if (!PdaInIdSlot(pda, out var pdaWearer))
             return;
 
         // so we have verified at this point that this id is inside a pda that is inside the correct slot
@@ -83,6 +89,7 @@ public sealed partial class NpcFactionSystem
 
         component.IsActive = true;
         AddFaction(args.Equipee, component.Faction);
+        Dirty(uid, component);
     }
 
     private void OnClothingUnequipped(EntityUid uid, ClothingAddFactionComponent component, GotUnequippedEvent args)
@@ -92,6 +99,7 @@ public sealed partial class NpcFactionSystem
 
         component.IsActive = false;
         RemoveFaction(args.Equipee, component.Faction);
+        Dirty(uid, component);
     }
 
     private bool CardInValidPda(EntityUid pda, EntityUid card)
@@ -110,12 +118,8 @@ public sealed partial class NpcFactionSystem
         if (!_inventorySystem.TryGetContainingEntity(pda, out pdaWearer) ||
             !_inventorySystem.TryGetSlotContainer(pdaWearer.Value, "id", out var slot, out _) ||
             !slot.Contains(pda))
-        {
-            DebugTools.Assert(pdaWearer is null ||
-                // can't just check if slot is null for some reason
-                !_inventorySystem.TryGetSlotContainer(pdaWearer.Value, "id", out _, out _));
             return false;
-        }
+
         return true;
     }
 }

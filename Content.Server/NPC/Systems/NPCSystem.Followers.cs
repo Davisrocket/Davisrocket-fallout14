@@ -300,8 +300,8 @@ namespace Content.Server.NPC.Systems
             if (followerCount >= followerCapacity)
                 return false;
 
-            if (_npcFaction.IsEntityHostile((target, null), (user, userFaction)) ||
-                _npcFaction.IsEntityHostile((user, null), (target, targetFaction)))
+            if (_npcFaction.IsEntityHostile((target, targetFaction), (user, userFaction)) ||
+                _npcFaction.IsEntityHostile((user, userFaction), (target, targetFaction)))
             {
                 return false;
             }
@@ -331,15 +331,15 @@ namespace Content.Server.NPC.Systems
                 return;
             }
 
-            _npcFaction.AddFriendlyEntity(target, user);
-            _npcFaction.IgnoreEntity(user, target);
+            _npcFaction.AllyEntity(user, target);
+            // _npcFaction.IgnoreEntity(user, target);
             var recruited = EnsureComp<RecruitedFollowerComponent>(target);
             recruited.Commander = user;
             if (string.IsNullOrEmpty(recruited.OriginalRootTask))
                 recruited.OriginalRootTask = htn.RootTask.Task;
 
             ApplyFollowerOrder(target, user, htn, recruited, FollowerOrderType.Follow);
-            EstablishCoFollowerIgnores(target, user);
+            //EstablishCoFollowerIgnores(target, user);
             UpdateCommanderFollowerCount(user);
             _popup.PopupEntity(Loc.GetString("npc-order-followed-neutral"), target, user, PopupType.Small);
             _chat.TrySendInGameICMessage(user, Loc.GetString("npc-order-response-recruit"), InGameICChatType.Speak, false);
@@ -354,8 +354,8 @@ namespace Content.Server.NPC.Systems
             if (!TryComp<HTNComponent>(pet, out var htn))
                 return;
 
-            _npcFaction.AddFriendlyEntity(pet, commander);
-            _npcFaction.IgnoreEntity(commander, pet);
+            _npcFaction.AllyEntity(commander, pet);
+
 
             var recruited = EnsureComp<RecruitedFollowerComponent>(pet);
             recruited.Commander = commander;
@@ -363,7 +363,7 @@ namespace Content.Server.NPC.Systems
                 recruited.OriginalRootTask = htn.RootTask.Task;
 
             ApplyFollowerOrder(pet, commander, htn, recruited, FollowerOrderType.Follow);
-            EstablishCoFollowerIgnores(pet, commander);
+            //EstablishCoFollowerIgnores(pet, commander);
             UpdateCommanderFollowerCount(commander);
         }
 
@@ -381,11 +381,11 @@ namespace Content.Server.NPC.Systems
             if (!string.IsNullOrEmpty(recruited.OriginalRootTask))
                 htn.RootTask.Task = recruited.OriginalRootTask;
 
-            CleanupCoFollowerIgnores(target, user);
-            _npcFaction.RemoveFriendlyEntity(target, user);
-            _npcFaction.UnignoreEntity(target, user);
+            //CleanupCoFollowerIgnores(target, user);
+            _npcFaction.DeAllyEntity(target, user);
+            // _npcFaction.UnignoreEntity(target, user);
             RemComp<RecruitedFollowerComponent>(target);
-            _htn.Replan(htn);
+            // _htn.Replan(htn);
             WakeNPC(target, htn);
             if (showPopup)
                 _popup.PopupEntity(Loc.GetString("npc-order-stopped-following-neutral"), target, user, PopupType.Small);
@@ -747,29 +747,29 @@ namespace Content.Server.NPC.Systems
             }
         }
 
-        private void EstablishCoFollowerIgnores(EntityUid newFollower, EntityUid commander)
-        {
-            var query = EntityQueryEnumerator<RecruitedFollowerComponent>();
-            while (query.MoveNext(out var existing, out var recruited))
-            {
-                if (existing == newFollower || recruited.Commander != commander)
-                    continue;
-                _npcFaction.IgnoreEntity(newFollower, existing);
-                _npcFaction.IgnoreEntity(existing, newFollower);
-            }
-        }
+        // private void EstablishCoFollowerIgnores(EntityUid newFollower, EntityUid commander)
+        // {
+        //     var query = EntityQueryEnumerator<RecruitedFollowerComponent>();
+        //     while (query.MoveNext(out var existing, out var recruited))
+        //     {
+        //         if (existing == newFollower || recruited.Commander != commander)
+        //             continue;
+        //         _npcFaction.IgnoreEntity(newFollower, existing);
+        //         _npcFaction.IgnoreEntity(existing, newFollower);
+        //     }
+        // }
 
-        private void CleanupCoFollowerIgnores(EntityUid leavingFollower, EntityUid commander)
-        {
-            var query = EntityQueryEnumerator<RecruitedFollowerComponent>();
-            while (query.MoveNext(out var existing, out var recruited))
-            {
-                if (existing == leavingFollower || recruited.Commander != commander)
-                    continue;
-                _npcFaction.UnignoreEntity(leavingFollower, existing);
-                _npcFaction.UnignoreEntity(existing, leavingFollower);
-            }
-        }
+        // private void CleanupCoFollowerIgnores(EntityUid leavingFollower, EntityUid commander)
+        // {
+        //     var query = EntityQueryEnumerator<RecruitedFollowerComponent>();
+        //     while (query.MoveNext(out var existing, out var recruited))
+        //     {
+        //         if (existing == leavingFollower || recruited.Commander != commander)
+        //             continue;
+        //         _npcFaction.UnignoreEntity(leavingFollower, existing);
+        //         _npcFaction.UnignoreEntity(existing, leavingFollower);
+        //     }
+        // }
 
         private void SetNeutralEscortTarget(EntityUid follower, EntityUid commander, EntityUid target, HTNComponent htn, string reason)
         {

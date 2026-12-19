@@ -27,7 +27,9 @@ public sealed partial class NpcFactionMemberComponent : Component
     public readonly HashSet<ProtoId<NpcFactionPrototype>> HostileFactions = new();
 
     /// <summary>
-    /// Base factions that get added onto factions if it gets empty
+    /// Base factions that get added onto factions if it gets empty.
+    /// Gets removed if any other non-basefaction gets added
+    /// Persist on the component
     /// </summary>
     [ViewVariables]
     public readonly HashSet<ProtoId<NpcFactionPrototype>> BaseFactions = new();

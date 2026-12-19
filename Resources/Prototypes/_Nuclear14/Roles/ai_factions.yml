@@ -1,8 +1,9 @@
 - type: npcFaction
-  id: NeutralHostile
+  id: NeutralAllHostilestile
   abstract: true
   hostile:
   - F14SimpleNeutral
+  - Wastelander
 
 - type: npcFaction
   id: NPCHostile
@@ -15,9 +16,9 @@
   - HostileRobot
   - Feral
   - Zetan
-
+# i think these are deprecated
 - type: npcFaction
-  id: PlayerHostile
+  id: PlayerRolesHostile
   abstract: true
   hostile:
   - PlayerRobot
@@ -25,12 +26,10 @@
   - PlayerSuperMutant
   - PlayerRaider
 
-
 - type: npcFaction
   id: FactionHostile
   abstract: true
   hostile:
-  - Wastelander
   - BrotherhoodOfSteel
   - NCR
   - NCRSecureArea
@@ -61,12 +60,12 @@
 
 - type: npcFaction
   id: BasicFactionTurret
-  parent: [NeutralHostile,BasicFaction,FactionHostile,FactionAreaHostile, PlayerHostile]
+  parent: [NeutralAllHostilestile,BasicFaction,FactionHostile,FactionAreaHostile, PlayerRolesHostile]
   abstract: true
 
 - type: npcFaction
   id: HostileAll
-  parent: [NeutralHostile,FactionHostile,FactionAreaHostile, NPCHostile, PlayerHostile]
+  parent: [NeutralAllHostilestile,FactionHostile,FactionAreaHostile, NPCHostile, PlayerRolesHostile]
   abstract: true
 
 - type: npcFaction
@@ -76,17 +75,23 @@
   allowSelfHate: true
 ####
 
-# Neutral. Always on all players
+# Neutrals.
+
+# inheritated base faction for most entities, usually factions
+# base factions show up to prevent your faction set from being empty(breaks targetting)
+# so if you have no id you will be this. watch out for turrets lol
 - type: npcFaction
   id: F14SimpleNeutral
   baseFactions:
   - F14SimpleNeutral
 
-
-# Vanilla ass non-faction
+# unless wearing some faction ID, wasters will inately be wasters
+# as the non-faction faction
 - type: npcFaction
-  parent: BasicFaction
+  parent: NPCHostile
   id: Wastelander
+  baseFactions:
+  - Wastelander
 
 # caravan
 - type: npcFaction
@@ -263,7 +268,7 @@
 
 
 # player role/species
-
+# seems deprecated
 - type: npcFaction
   id: PlayerRaider
   parent: HostileAll
