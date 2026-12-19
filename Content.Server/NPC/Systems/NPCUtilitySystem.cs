@@ -467,14 +467,19 @@ public sealed class NPCUtilitySystem : EntitySystem
             {
                 if(ShouldReuseLookup(owner,vision))
                 {
-                    entities = _hostileCache[owner].Hostiles;
+                    foreach (var ent in _hostileCache[owner].Hostiles)
+                        entities.Add(ent);
                     break;
                 }
 
-                var newSet = (vision, entities);
-
+                var newSet = (vision, new HashSet<EntityUid>());
                 foreach (var ent in _npcFaction.GetNearbyHostiles(owner, vision))
-                    newSet.entities.Add(ent);
+                {
+                    newSet.Item2.Add(ent);
+                    entities.Add(ent);
+                }
+                _hostileCache[owner] = newSet;
+
                 break;
             }
             default:
@@ -503,7 +508,7 @@ public sealed class NPCUtilitySystem : EntitySystem
         }
 
         const float bigEpsilon = 0.1f;
-        if (!_hostileCache.TryGetValue(owner, out var cached) || !(bigEpsilon >= MathF.Abs( vision - cached.Vision)))
+        if (!_hostileCache.TryGetValue(owner, out var cached) || bigEpsilon < MathF.Abs( vision - cached.Vision))
         {
             //cached.Hostiles.Clear(); // we might use the list tied to this vision later
             return false;

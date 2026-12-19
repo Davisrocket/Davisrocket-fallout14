@@ -32,15 +32,16 @@ public sealed partial class UtilityOperator : HTNOperator
         var result = _entManager.System<NPCUtilitySystem>().GetEntities(blackboard, Prototype);
         var target = result.GetHighest();
 
-        if (!target.IsValid())
+        if (!target.IsValid() || !_entManager.TryGetComponent<TransformComponent>(target, out var xform))
         {
             return (false, new Dictionary<string, object>());
         }
 
+
         var effects = new Dictionary<string, object>()
         {
             {Key, target},
-            {KeyCoordinates, new EntityCoordinates(target, Vector2.Zero)}
+            {KeyCoordinates, xform.Coordinates} // so the guess is that npcs always check relied on their services to check targets and something happened to softlock em finally
         };
 
         return (true, effects);
