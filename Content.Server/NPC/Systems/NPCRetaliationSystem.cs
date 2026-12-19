@@ -17,11 +17,12 @@ namespace Content.Server.NPC.Systems;
 /// <summary>
 ///     Handles NPC which become aggressive after being attacked.
 /// </summary>
-public sealed class NPCRetaliationSystem : EntitySystem
+public sealed partial class NPCRetaliationSystem : EntitySystem
 {
-    [Dependency] private readonly NpcFactionSystem _npcFaction = default!;
-    [Dependency] private readonly IGameTiming _timing = default!;
-    [Dependency] private readonly HTNSystem _htn = default!; // #Misfits Add — trigger immediate replan on aggro
+    [Dependency] private NpcFactionSystem _npcFaction = default!;
+    [Dependency] private IGameTiming _timing = default!;
+    [Dependency] private HTNSystem _htn = default!; // #Misfits Add — trigger immediate replan on aggro
+    [Dependency] private NPCSystem _npc = default!;
 
     // #Misfits Change — nearby friendly NPCs within roughly their aggro band will assist when one of them is attacked.
     // This fixes the common case where only the directly-hit mob retaliates while its packmates stay idle outside passive scan range.
@@ -62,7 +63,7 @@ public sealed class NPCRetaliationSystem : EntitySystem
             return;
 
         var assistRange = GetAssistRange(victim);
-        foreach (var friendly in _npcFaction.GetNearbyFriendlies((victim, victimFaction), assistRange))
+        foreach (var friendly in _npcFaction.GetNearbyFriends((victim, victimFaction), assistRange))
         {
             if (!TryComp<NPCRetaliationComponent>(friendly, out var retaliation))
                 continue;
@@ -86,23 +87,9 @@ public sealed class NPCRetaliationSystem : EntitySystem
         // don't retaliate against inanimate objects.
         if (!HasComp<MobStateComponent>(target))
             return false;
-
-        // #Misfits Change - ZAX units can clip each other during commanded combat movement.
-        // Accidental friendly fire should not seed forced hostility or pack-assist aggro.
-        if (HasComp<ZaxUnitComponent>(ent.Owner) && HasComp<ZaxUnitComponent>(target))
-            return false;
-
-        // #Misfits Change - Hold order is absolute for ZAX NPCs.
-        if (HasComp<ZaxUnitComponent>(ent.Owner) &&
+        if (
             TryComp<StationAiCommandedNpcComponent>(ent.Owner, out var commanded) &&
             commanded.HoldingCommand)
-        {
-            return false;
-        }
-
-        // #Misfits Change - ZAX NPCs only retaliate against genuinely hostile NPC factions.
-        // Player-controlled attackers are valid only when they directly damage the ZAX unit.
-        if (HasComp<ZaxUnitComponent>(ent.Owner) && !CanZaxRetaliateAgainst(ent.Owner, target))
             return false;
 
         if (!ent.Comp.RetaliateFriendlies
@@ -120,34 +107,25 @@ public sealed class NPCRetaliationSystem : EntitySystem
 
         // #Misfits Add — Force immediate HTN replan so the NPC responds to aggro without waiting for the next replan window.
         // This cuts perceived combat response delay from 250ms → ~1-2ms (next frame).
-        if (TryComp<HTNComponent>(ent.Owner, out var htn))
+        // f14: added check. NPC needs to be awake else calling replan doesnt do anything.
+        //      Temporary measure pending a better system to
+        //      allow NPCs to react in different ways on hit.
+        if (TryComp<HTNComponent>(ent.Owner, out var htn) && _npc.IsAwake(ent.Owner))
         {
+            //_npc.WakeNPC(ent.Owner);
             _htn.Replan(htn);
         }
 
         return true;
     }
 
-    private bool CanZaxRetaliateAgainst(EntityUid uid, EntityUid target)
-    {
-        if (HasComp<ActorComponent>(target))
-            return true;
-
-        if (HasComp<MisfitsC27Component>(target) ||
-            !HasComp<NpcFactionMemberComponent>(target))
-        {
-            return false;
-        }
-
-        return _npcFaction.IsEntityHostile(uid, target);
-    }
 
     public override void Update(float frameTime)
     {
         base.Update(frameTime);
 
-        var query = EntityQueryEnumerator<NPCRetaliationComponent, FactionExceptionComponent>();
-        while (query.MoveNext(out var uid, out var retaliationComponent, out var factionException))
+        var query = EntityQueryEnumerator<NPCRetaliationComponent>();
+        while (query.MoveNext(out var uid, out var retaliationComponent))
         {
             // TODO: can probably reuse this allocation and clear it
             foreach (var entity in new ValueList<EntityUid>(retaliationComponent.AttackMemories.Keys))
@@ -155,7 +133,7 @@ public sealed class NPCRetaliationSystem : EntitySystem
                 if (!TerminatingOrDeleted(entity) && _timing.CurTime < retaliationComponent.AttackMemories[entity])
                     continue;
 
-                _npcFaction.DeAggroEntity((uid, factionException), entity);
+                _npcFaction.DeAggroEntity(uid, entity);
                 // TODO: should probably remove the AttackMemory, thats the whole point of the ValueList right??
             }
         }

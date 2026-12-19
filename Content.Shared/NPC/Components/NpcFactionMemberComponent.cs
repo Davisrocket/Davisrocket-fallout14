@@ -26,12 +26,22 @@ public sealed partial class NpcFactionMemberComponent : Component
     [ViewVariables]
     public readonly HashSet<ProtoId<NpcFactionPrototype>> HostileFactions = new();
 
+    /// <summary>
+    /// Base factions that get added onto factions if it gets empty.
+    /// Gets removed if any other non-basefaction gets added
+    /// Persist on the component
+    /// </summary>
+    [ViewVariables]
+    public readonly HashSet<ProtoId<NpcFactionPrototype>> BaseFactions = new();
+
     // Nyano - Summary - Begin modified code block: support for specific entities to be friendly.
     /// <summary>
     /// Permanently friendly specific entities. Our summoner, etc.
     /// Would like to separate. Could I do that by extending this method, maybe?
     /// </summary>
     public HashSet<EntityUid> ExceptionalFriendlies = new();
+    public HashSet<EntityUid> ExceptionalHostiles = new();
+    public HashSet<EntityUid> ExceptionalIgnored = new();
     // Nyano - End modified code block.
 
     /// <summary>

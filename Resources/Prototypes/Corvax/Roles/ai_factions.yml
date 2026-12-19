@@ -1,29 +1,3 @@
-- type: npcFaction
-  id: CaesarLegion
-  hostile:
-  - Wastelander
-  - BrotherhoodOfSteel
-  - BrotherhoodOfSteelSecureArea # turrets
-  - CaravanCompany
-  - CaravanCompanySecureArea # turrets
-  - NCR
-  - NCRSecureArea # turrets
-  - Rangers
-  - Townsfolk
-  - Tribal
-  - Vault
-  - VaultSecureArea # turrets
-  - WastelandInsect
-  - WastelandAnimal
-  - Deathclaw #Misfits Add - Deathclaw is enemy of everything
-  - Zetan
-  - Feral
-  - HostileRobot
-  - SuperMutant
-  - Raider
-  - Enclave
-  - EnclaveSecureArea
-
 # - type: npcFaction
 #   id: BrotherhoodWest
 #   hostile:
