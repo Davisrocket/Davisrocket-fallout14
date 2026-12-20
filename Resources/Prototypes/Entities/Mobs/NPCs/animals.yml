@@ -128,7 +128,7 @@
   - type: MobPrice
     price: 50
   - type: NPCRetaliation
-#  - type: FactionException
+  - type: FactionException
   - type: NpcFactionMember
     factions:
     - Passive
@@ -1046,7 +1046,7 @@
     prototype: AnimalRuminant
   - type: NPCRetaliation
     attackMemoryLength: 5
-#  - type: FactionException
+  - type: FactionException
   - type: HTN
     rootTask:
       task: RuminantHostileCompound
@@ -1152,7 +1152,7 @@
         Blunt: 20
     animation: WeaponArcFist
   - type: NPCRetaliation
-#  - type: FactionException
+  - type: FactionException
   - type: NpcFactionMember
     factions:
     - Passive
@@ -1247,7 +1247,7 @@
     animation: WeaponArcFist
   - type: NPCRetaliation
     attackMemoryLength: 10
-#  - type: FactionException
+  - type: FactionException
   - type: NpcFactionMember
     factions:
     - Passive
@@ -1399,7 +1399,7 @@
   - type: CanHostGuardian
   - type: NPCRetaliation
     attackMemoryLength: 10
-#  - type: FactionException
+  - type: FactionException
   - type: NpcFactionMember
     factions:
       - Passive

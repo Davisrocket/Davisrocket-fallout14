@@ -174,7 +174,7 @@ public abstract class SharedStealthSystem : EntitySystem
     /// maximum stealth value if it is currently disabled.</returns>
     public float GetVisibility(EntityUid uid, StealthComponent? component = null)
     {
-        if (!Resolve(uid, ref component, logMissing: false) || !component.Enabled)
+        if (!Resolve(uid, ref component) || !component.Enabled)
             return 1;
 
         if (component.LastUpdated == null)

@@ -175,7 +175,7 @@
   id: MobUraniumCrab
   description: An ore crab made from uranium.
   components:
-#  - type: FactionException
+  - type: FactionException
   - type: NPCRetaliation
     attackMemoryLength: 10
   - type: NpcFactionMember

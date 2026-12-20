@@ -183,7 +183,8 @@ public sealed class PsionicsSystem : EntitySystem
         component.DampeningSources.Add(BaselineDampening, _random.NextFloat(component.BaselineDampening.Item1, component.BaselineDampening.Item2));
 
         if (!component.Removable
-            || _npcFactonSystem.IsMember(uid, "GlimmerMonster"))
+            || !TryComp<NpcFactionMemberComponent>(uid, out var factions)
+            || _npcFactonSystem.ContainsFaction(uid, "GlimmerMonster", factions))
             return;
 
         _npcFactonSystem.AddFaction(uid, "PsionicInterloper");
