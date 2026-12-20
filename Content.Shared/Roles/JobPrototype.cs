@@ -1,13 +1,11 @@
-using Content.Shared._Misfits.FactionRank;
-using Content.Shared._Misfits.JobTier;
 using Content.Shared.Access;
 using Content.Shared._Misfits.Overwatch;
 using Content.Shared.Customization.Systems;
 using Content.Shared.Dataset;
 using Content.Shared.Players.PlayTimeTracking;
+using Content.Shared.Roles;
 using Content.Shared.StatusIcon;
-using Robust.Shared.Serialization.TypeSerializers.Implementations.Custom.Prototype.Array;
-
+using Robust.Shared.Prototypes;
 
 namespace Content.Shared.Roles
 {
@@ -15,15 +13,8 @@ namespace Content.Shared.Roles
     ///     Describes information for a single job on the station.
     /// </summary>
     [Prototype("job")]
-    public sealed partial class JobPrototype : IPrototype, IInheritingPrototype
+    public sealed partial class JobPrototype : IPrototype
     {
-        [ParentDataField(typeof(AbstractPrototypeIdArraySerializer<JobPrototype>))]
-        public string[]? Parents { get; private set; }
-
-        [NeverPushInheritance]
-        [AbstractDataField]
-        public bool Abstract { get; private set; }
-
         [ViewVariables]
         [IdDataField]
         public string ID { get; private set; } = default!;
@@ -209,10 +200,10 @@ namespace Content.Shared.Roles
         public ProtoId<OverwatchCategoryPrototype>? OverwatchCategory { get; private set; }
 
         [DataField]
-        public JobRank? Rank { get; private set; } // #Cythisiax Added - the rank this job wears, set right in the job yaml
+        public Content.Shared._Misfits.FactionRank.JobRank? Rank { get; private set; } // #Cythisiax Added - the rank this job wears, set right in the job yaml
 
         [DataField]
-        public ProtoId<JobTierPrototype>? Tier { get; private set; } // #Cythisiax Added - groups this job under a tier row in the job lists, looks only
+        public ProtoId<Content.Shared._Misfits.JobTier.JobTierPrototype>? Tier { get; private set; } // #Cythisiax Added - groups this job under a tier row in the job lists, looks only
 
         [DataField]
         public string? RankLine { get; private set; } // #Cythisiax Added - jobs in one tier row sharing this are one rank ladder with its own dropdown

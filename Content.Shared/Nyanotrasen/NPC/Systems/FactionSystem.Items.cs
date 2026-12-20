@@ -1,67 +1,22 @@
-using System.Diagnostics.CodeAnalysis;
 using Content.Shared.Clothing.Components;
-using Content.Shared.Inventory;
 using Content.Shared.Inventory.Events;
 using Content.Shared.NPC.Components;
 using Content.Shared.Nyanotrasen.NPC.Components.Faction;
-using Content.Shared.PDA;
 using Content.Shared.Store;
-using Robust.Shared.Containers;
-
 
 namespace Content.Shared.NPC.Systems;
 
 public sealed partial class NpcFactionSystem
 {
-    [Dependency] private InventorySystem _inventorySystem = default!;
+
     public void InitializeItems()
     {
         SubscribeLocalEvent<NpcFactionMemberComponent, StoreBuyFinishedEvent>(OnStoreBuyFinished);
 
         SubscribeLocalEvent<ClothingAddFactionComponent, GotEquippedEvent>(OnClothingEquipped);
         SubscribeLocalEvent<ClothingAddFactionComponent, GotUnequippedEvent>(OnClothingUnequipped);
-        SubscribeLocalEvent<ClothingAddFactionComponent, EntGotInsertedIntoContainerMessage>(OnInsert, after: new[] {typeof(SharedPdaSystem)});
-        SubscribeLocalEvent<ClothingAddFactionComponent, EntRemovedFromContainerMessage>(OnEject, after: new[] {typeof(SharedPdaSystem)});
     }
 
-    private void OnEject(Entity<ClothingAddFactionComponent> ent, ref EntRemovedFromContainerMessage ev)
-    {
-        var pda = ev.Container.Owner;
-
-        if (!HasComp<PdaComponent>(pda) ||
-            !TryComp<ClothingAddFactionComponent>(pda, out var clothingComp))
-            return;
-
-        Dirty(pda, clothingComp);
-        var prevFaction = clothingComp.Faction;
-        clothingComp.IsActive = false;
-        clothingComp.Faction = string.Empty;
-
-        if (!PdaInIdSlot(pda, out var pdaWearer))
-            return;
-
-        RemoveFaction(pdaWearer.Value,prevFaction);
-
-    }
-
-    private void OnInsert(Entity<ClothingAddFactionComponent> ent, ref EntGotInsertedIntoContainerMessage ev)
-    {
-        var pda = ev.Container.Owner;
-        if (!CardInValidPda(pda,ent))
-            return;
-
-        var factionAddComp = EnsureComp<ClothingAddFactionComponent>(pda);
-        factionAddComp.Faction = ent.Comp.Faction;
-        Dirty(pda, factionAddComp);
-        if (!PdaInIdSlot(pda, out var pdaWearer))
-            return;
-
-        // so we have verified at this point that this id is inside a pda that is inside the correct slot
-        // ofc OnEquip events wont trigger for inserted slot so we do faction add here
-        factionAddComp.IsActive = true;
-        AddFaction(pdaWearer.Value, ent.Comp.Faction);
-
-    }
     /// <summary>
     /// If we bought something we probably don't want it to start biting us after it's automatically placed in our hands.
     /// If you do, consider finding a better solution to grenade penguin CBT.
@@ -89,7 +44,6 @@ public sealed partial class NpcFactionSystem
 
         component.IsActive = true;
         AddFaction(args.Equipee, component.Faction);
-        Dirty(uid, component);
     }
 
     private void OnClothingUnequipped(EntityUid uid, ClothingAddFactionComponent component, GotUnequippedEvent args)
@@ -99,27 +53,5 @@ public sealed partial class NpcFactionSystem
 
         component.IsActive = false;
         RemoveFaction(args.Equipee, component.Faction);
-        Dirty(uid, component);
-    }
-
-    private bool CardInValidPda(EntityUid pda, EntityUid card)
-    {
-        if (!TryComp<PdaComponent>(pda, out var pdaComp)
-            || pdaComp.ContainedId is null
-            || pdaComp.ContainedId.Value != card)
-        {
-            DebugTools.Assert(pdaComp?.ContainedId is null);
-            return false;
-        }
-        return true;
-    }
-    private bool PdaInIdSlot(EntityUid pda,[NotNullWhen(true)] out EntityUid? pdaWearer )
-    {
-        if (!_inventorySystem.TryGetContainingEntity(pda, out pdaWearer) ||
-            !_inventorySystem.TryGetSlotContainer(pdaWearer.Value, "id", out var slot, out _) ||
-            !slot.Contains(pda))
-            return false;
-
-        return true;
     }
 }

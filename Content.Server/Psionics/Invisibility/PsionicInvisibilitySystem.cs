@@ -44,13 +44,13 @@ namespace Content.Server.Psionics
             if (HasComp<PsionicInvisibilityUsedComponent>(uid))
                 _invisSystem.ToggleInvisibility(uid);
 
-            if (_npcFactonSystem.IsMember(uid, "PsionicInterloper"))
+            if (_npcFactonSystem.ContainsFaction(uid, "PsionicInterloper"))
             {
                 component.SuppressedFactions.Add("PsionicInterloper");
                 _npcFactonSystem.RemoveFaction(uid, "PsionicInterloper");
             }
 
-            if (_npcFactonSystem.IsMember(uid, "GlimmerMonster"))
+            if (_npcFactonSystem.ContainsFaction(uid, "GlimmerMonster"))
             {
                 component.SuppressedFactions.Add("GlimmerMonster");
                 _npcFactonSystem.RemoveFaction(uid, "GlimmerMonster");

@@ -981,14 +981,14 @@ public sealed class StationAiNpcCommandSystem : EntitySystem
 
     private void ClearForcedHostiles(EntityUid uid, bool all = false)
     {
-        if (!TryComp(uid, out NpcFactionMemberComponent? factionException))
+        if (!TryComp(uid, out FactionExceptionComponent? factionException))
         {
             return;
         }
 
         if (all)
         {
-            foreach (var currentHostile in factionException.ExceptionalHostiles)
+            foreach (var currentHostile in new List<EntityUid>(factionException.Hostiles))
                 _npcFaction.DeAggroEntity((uid, factionException), currentHostile);
 
             if (TryComp(uid, out StationAiCommandedNpcComponent? allCommanded))
@@ -1034,7 +1034,7 @@ public sealed class StationAiNpcCommandSystem : EntitySystem
 
     private void ClearSpecificHostile(EntityUid uid, EntityUid target)
     {
-        if (!TryComp(uid, out NpcFactionMemberComponent? factionException))
+        if (!TryComp(uid, out FactionExceptionComponent? factionException))
             return;
 
         _npcFaction.DeAggroEntity((uid, factionException), target);

@@ -10,18 +10,18 @@ namespace Content.Shared.Friends.Systems;
 
 public sealed class PettableFriendSystem : EntitySystem
 {
-    [Dependency] private readonly NpcFactionSystem _factionSystem = default!;
+    [Dependency] private readonly NpcFactionSystem _factionException = default!;
     [Dependency] private readonly SharedPopupSystem _popup = default!;
     [Dependency] private readonly UseDelaySystem _useDelay = default!;
 
-    private EntityQuery<NpcFactionMemberComponent> _factionQuery;
+    private EntityQuery<FactionExceptionComponent> _exceptionQuery;
     private EntityQuery<UseDelayComponent> _useDelayQuery;
 
     public override void Initialize()
     {
         base.Initialize();
 
-        _factionQuery = GetEntityQuery<NpcFactionMemberComponent>();
+        _exceptionQuery = GetEntityQuery<FactionExceptionComponent>();
         _useDelayQuery = GetEntityQuery<UseDelayComponent>();
 
         SubscribeLocalEvent<PettableFriendComponent, UseInHandEvent>(OnUseInHand);
@@ -32,14 +32,14 @@ public sealed class PettableFriendSystem : EntitySystem
     {
         var (uid, comp) = ent;
         var user = args.User;
-        if (args.Handled || !_factionQuery.TryGetComponent(uid, out var factComp))
+        if (args.Handled || !_exceptionQuery.TryGetComponent(uid, out var exceptionComp))
             return;
 
         if (_useDelayQuery.TryGetComponent(uid, out var useDelay) && !_useDelay.TryResetDelay((uid, useDelay), true))
             return;
 
-        Entity<NpcFactionMemberComponent> exception = (uid, factComp);
-        if (_factionSystem.IsIgnored(user, exception))
+        var exception = (uid, exceptionComp);
+        if (_factionException.IsIgnored(exception, user))
         {
             _popup.PopupClient(Loc.GetString(comp.FailureString, ("target", uid)), user, user);
             return;
@@ -47,20 +47,16 @@ public sealed class PettableFriendSystem : EntitySystem
 
         // you have made a new friend :)
         _popup.PopupClient(Loc.GetString(comp.SuccessString, ("target", uid)), user, user);
-        _factionSystem.IgnoreEntity(uid, user);
+        _factionException.IgnoreEntity(exception, user);
         args.Handled = true;
     }
 
     private void OnRehydrated(Entity<PettableFriendComponent> ent, ref GotRehydratedEvent args)
     {
         // can only pet before hydrating, after that the fish cannot be negotiated with
-        if (!TryComp<NpcFactionMemberComponent>(ent, out var comp))
+        if (!TryComp<FactionExceptionComponent>(ent, out var comp))
             return;
 
-        foreach(var ignore in comp.ExceptionalIgnored)
-        {
-            _factionSystem.IgnoreEntity(ignore ,args.Target);
-        }
-
+        _factionException.IgnoreEntities(args.Target, comp.Ignored);
     }
 }
